@@ -10,6 +10,16 @@ struct PedalView: View {
     let onChange: (SoundParameter, Int) -> Void
 
     private var height: CGFloat { width / Artwork.pedalBodyRatio }
+    private var faceHeight: CGFloat { height * (pedal.isWide ? Artwork.widePedalFaceShare : Artwork.pedalFaceShare) }
+
+    /// Two rows with their names have to fit above the rubber. The letters stop shrinking at some point, so on a
+    /// small pedal it's the knobs that give up the room.
+    private var knobSize: CGFloat {
+        let title = max(width * 0.08, 11) * 1.3
+        let row = (faceHeight - title - width * 0.16) / 2
+        return min(width * (pedal.isWide ? 0.27 : 0.235), (row - 11) / 1.06, row / 1.36)
+    }
+
     private var name: String { pedal.name(in: sound.mode) }
     private var isOn: Bool { sound[pedal.switchParameter] == 1 }
 
@@ -18,7 +28,7 @@ struct PedalView: View {
             face
                 .padding(.horizontal, width * 0.07)
                 .padding(.top, width * 0.06)
-                .frame(height: height * (pedal.isWide ? Artwork.widePedalFaceShare : Artwork.pedalFaceShare), alignment: .top)
+                .frame(height: faceHeight, alignment: .top)
             footswitch
         }
         .frame(width: pedal.isWide ? width * Artwork.widePedalWidth : width, height: height)
@@ -56,7 +66,7 @@ struct PedalView: View {
                             parameter: parameter,
                             value: sound[parameter],
                             image: Artwork.pedalKnob,
-                            size: width * (pedal.isWide ? 0.27 : 0.235),
+                            size: knobSize,
                             isCompact: true,
                             onChange: { onChange(parameter, $0) }
                         )

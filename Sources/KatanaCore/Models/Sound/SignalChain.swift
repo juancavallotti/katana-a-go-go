@@ -47,6 +47,15 @@ public enum SignalChain {
         }
     }
 
+    /// The same road split where the amp is, one pedalboard for each side. Nil when we don't know the order.
+    public static func boards(of sound: Sound) -> (before: [Pedal], after: [Pedal])? {
+        guard let stages = stages(of: sound) else { return nil }
+        let sides = stages.split(separator: .amp, maxSplits: 1, omittingEmptySubsequences: false).map { side in
+            side.compactMap { if case let .pedal(pedal) = $0 { pedal } else { nil } }
+        }
+        return (sides[0], sides[1])
+    }
+
     /// The BOSS app draws the amp and the EQs as one thing, each EQ says on which side it goes.
     private static func aroundTheAmp(_ sound: Sound) -> [Stage] {
         let eqs: [Pedal] = [.eq1, .eq2]
