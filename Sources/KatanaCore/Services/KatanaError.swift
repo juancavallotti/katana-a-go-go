@@ -1,0 +1,25 @@
+import Foundation
+
+public enum KatanaError: Error, Equatable {
+
+    case noAnswer(AmpAddress)
+    case disconnected
+    case savedMemoryIsReadOnly(AmpAddress)
+    case presetDidNotLoad(PresetSlot)
+}
+
+extension KatanaError: LocalizedError {
+
+    public var errorDescription: String? {
+        switch self {
+        case .noAnswer:
+            "The amp is connected but it's not answering. Is Boss Tone Studio open? Close it and try again."
+        case .disconnected:
+            "The amp got disconnected."
+        case let .savedMemoryIsReadOnly(address):
+            "Refusing to write to \(address), that's where your saved presets live."
+        case let .presetDidNotLoad(slot):
+            "The amp didn't switch to \(slot.label)."
+        }
+    }
+}
