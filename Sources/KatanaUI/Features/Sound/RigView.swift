@@ -22,6 +22,7 @@ struct RigView: View {
                         .frame(maxHeight: .infinity)
                 }
                 .frame(height: height)
+                .overlayPreferenceValue(CableEnds.self) { AmpCables(ends: $0) }
             }
             .scrollBounceBehavior(.basedOnSize)
         }

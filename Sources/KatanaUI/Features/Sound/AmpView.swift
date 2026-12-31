@@ -84,11 +84,11 @@ struct AmpView: View {
 
     private var panel: some View {
         HStack(spacing: 12) {
-            Artwork.ampJack
-                .resizable()
-                .scaledToFit()
-                .frame(width: 44)
-                .accessibilityHidden(true)
+            //the output goes on the outside, that way its cable gets to the second board without crossing the other one.
+            HStack(spacing: 8) {
+                jack("OUT", .ampOutput)
+                jack("IN", .ampInput)
+            }
 
             ForEach(AmpPanel.knobs(for: mode), id: \.self) { parameter in
                 Knob(
@@ -126,6 +126,20 @@ struct AmpView: View {
         .texture(Artwork.ampPanel)
         .clipShape(.rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.2)) }
+    }
+
+    private func jack(_ label: String, _ end: CableEnd) -> some View {
+        VStack(spacing: 6) {
+            Text(label)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.secondary)
+            Artwork.ampJack
+                .resizable()
+                .scaledToFit()
+                .frame(width: 40)
+                .cableEnd(end)
+        }
+        .accessibilityHidden(true)
     }
 
     private var shapePicker: some View {

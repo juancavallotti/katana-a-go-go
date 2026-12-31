@@ -19,15 +19,16 @@ struct PedalboardsView: View {
                 let width = pedalWidth(for: [boards.before, boards.after], in: size)
 
                 VStack(spacing: 0) {
-                    board(boards.before, .beforeTheAmp, pedalWidth: width) {
-                        title("Before the amp")
+                    //right to left like on a real one, it ends close to the input of the amp.
+                    board(boards.before.reversed(), .beforeTheAmp, pedalWidth: width) {
+                        title("← Before the amp")
                         chainPicker
                     }
                     Rectangle()
                         .fill(.black.opacity(0.7))
                         .frame(height: 2)
                     board(boards.after, .afterTheAmp, pedalWidth: width) {
-                        title("After the amp")
+                        title("After the amp →")
                     }
                 }
             } else {
@@ -58,7 +59,7 @@ struct PedalboardsView: View {
         @ViewBuilder header: () -> some View
     ) -> some View {
         HStack(spacing: 0) {
-            if let route { CableEntry(route: route, headerHeight: Self.headerHeight) }
+            if let route { AmpSide(end: route.ampSide, headerHeight: Self.headerHeight) }
             VStack(spacing: 0) {
                 ZStack(content: header)
                     .font(.callout)
@@ -66,7 +67,7 @@ struct PedalboardsView: View {
                     .frame(height: Self.headerHeight)
                 row(pedals, route, pedalWidth: pedalWidth)
             }
-            if let route { CableExit(route: route, headerHeight: Self.headerHeight) }
+            if let route { FarSide(route: route, headerHeight: Self.headerHeight) }
         }
     }
 

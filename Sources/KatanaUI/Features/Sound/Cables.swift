@@ -8,8 +8,8 @@ enum CableRoute {
     /// Down from the amp, through the second board and out to the speaker.
     case afterTheAmp
 
-    /// Room on each side of the boards for the cables that go up and down.
-    static let gutter: CGFloat = 52
+    /// Room on each side of the boards for the long cables.
+    static let gutter: CGFloat = 60
 
     var color: Color {
         switch self {
@@ -17,83 +17,114 @@ enum CableRoute {
         case .afterTheAmp: Color(red: 0.25, green: 0.68, blue: 0.86)
         }
     }
+
+    /// Where the board has to be connected to get to the amp.
+    var ampSide: CableEnd { self == .beforeTheAmp ? .firstBoard : .secondBoard }
+
+    /// What's on the other end of the board.
+    var farSymbol: String { self == .beforeTheAmp ? "guitars.fill" : "hifispeaker.fill" }
 }
 
-/// The cable that arrives to a board, on its left side.
-struct CableEntry: View {
+/// The places where the long cables start and end. They are in different views, so each one says where it is and
+/// `AmpCables` connects them from above.
+enum CableEnd: Hashable {
+    case ampInput
+    case ampOutput
+    case firstBoard
+    case secondBoard
+}
 
-    let route: CableRoute
-    let headerHeight: CGFloat
+struct CableEnds: PreferenceKey {
 
-    var body: some View {
-        GeometryReader { geometry in
-            let size = geometry.size
-            let middle = headerHeight + (size.height - headerHeight) / 2
-            let down = size.width * 0.4
+    static var defaultValue: [CableEnd: Anchor<CGPoint>] { [:] }
 
-            switch route {
-            case .beforeTheAmp:
-                //the one that comes out of the amp has to go around this board to get to the second one.
-                Cable(color: CableRoute.afterTheAmp.color) {
-                    $0.move(to: CGPoint(x: down, y: 0))
-                    $0.addLine(to: CGPoint(x: down, y: size.height))
-                }
-                Plug().position(x: down, y: 8)
-                Cable(color: route.color) {
-                    $0.move(to: CGPoint(x: -4, y: middle))
-                    $0.addLine(to: CGPoint(x: size.width, y: middle))
-                }
-            case .afterTheAmp:
-                Cable(color: route.color) {
-                    $0.move(to: CGPoint(x: down, y: -2))
-                    $0.addCurve(
-                        to: CGPoint(x: size.width, y: middle),
-                        control1: CGPoint(x: down, y: middle),
-                        control2: CGPoint(x: down, y: middle)
-                    )
-                }
-            }
-        }
-        .frame(width: CableRoute.gutter)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    static func reduce(value: inout [CableEnd: Anchor<CGPoint>], nextValue: () -> [CableEnd: Anchor<CGPoint>]) {
+        value.merge(nextValue()) { $1 }
     }
 }
 
-/// The cable that leaves a board, on its right side.
-struct CableExit: View {
+extension View {
+
+    func cableEnd(_ end: CableEnd) -> some View {
+        anchorPreference(key: CableEnds.self, value: .center) { [end: $0] }
+    }
+}
+
+/// The two cables between the jacks of the amp and the boards.
+struct AmpCables: View {
+
+    let ends: [CableEnd: Anchor<CGPoint>]
+
+    var body: some View {
+        GeometryReader { geometry in
+            if let input = ends[.ampInput], let output = ends[.ampOutput],
+               let first = ends[.firstBoard], let second = ends[.secondBoard] {
+                cable(.afterTheAmp, from: geometry[output], to: geometry[second], x: 18)
+                cable(.beforeTheAmp, from: geometry[input], to: geometry[first], x: 40)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Hangs from the jack, goes down along the edge at `x`, and turns into the board.
+    @ViewBuilder
+    private func cable(_ route: CableRoute, from jack: CGPoint, to board: CGPoint, x: CGFloat) -> some View {
+        let bend: CGFloat = 22
+        let edge = jack.y + 110
+
+        Cable(color: route.color) {
+            $0.move(to: CGPoint(x: jack.x, y: jack.y + 12))
+            $0.addCurve(
+                to: CGPoint(x: x, y: edge),
+                control1: CGPoint(x: jack.x, y: jack.y + 75),
+                control2: CGPoint(x: x, y: jack.y + 50)
+            )
+            $0.addLine(to: CGPoint(x: x, y: board.y - bend))
+            $0.addQuadCurve(to: CGPoint(x: x + bend, y: board.y), control: CGPoint(x: x, y: board.y))
+            $0.addLine(to: board)
+        }
+        Plug().position(x: jack.x, y: jack.y + 5)
+    }
+}
+
+/// The side of a board that goes to the amp. The cable itself comes from `AmpCables`.
+struct AmpSide: View {
+
+    let end: CableEnd
+    let headerHeight: CGFloat
+
+    var body: some View {
+        Color.clear
+            .overlay(alignment: .trailing) {
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .cableEnd(end)
+            }
+            .padding(.top, headerHeight)
+            .frame(width: CableRoute.gutter)
+    }
+}
+
+/// The other side, where the instrument comes in or the sound goes out.
+struct FarSide: View {
 
     let route: CableRoute
     let headerHeight: CGFloat
 
     var body: some View {
         GeometryReader { geometry in
-            let size = geometry.size
-            let middle = headerHeight + (size.height - headerHeight) / 2
-            let up = size.width * 0.6
-
-            switch route {
-            case .beforeTheAmp:
-                Cable(color: route.color) {
-                    $0.move(to: CGPoint(x: 0, y: middle))
-                    $0.addCurve(
-                        to: CGPoint(x: up, y: 0),
-                        control1: CGPoint(x: up, y: middle),
-                        control2: CGPoint(x: up, y: middle)
-                    )
-                }
-                Plug().position(x: up, y: 8)
-            case .afterTheAmp:
-                Cable(color: route.color) {
-                    $0.move(to: CGPoint(x: 0, y: middle))
-                    $0.addLine(to: CGPoint(x: size.width + 4, y: middle))
-                }
-                Image(systemName: "hifispeaker.fill")
-                    .font(.title)
-                    .foregroundStyle(.secondary)
-                    .position(x: size.width / 2, y: middle - 30)
+            let middle = geometry.size.height / 2
+            Cable(color: route.color) {
+                $0.move(to: CGPoint(x: 0, y: middle))
+                $0.addLine(to: CGPoint(x: geometry.size.width + 4, y: middle))
             }
+            Image(systemName: route.farSymbol)
+                .font(.title)
+                .foregroundStyle(.secondary)
+                .position(x: geometry.size.width / 2, y: middle - 30)
         }
+        .padding(.top, headerHeight)
         .frame(width: CableRoute.gutter)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -177,14 +208,19 @@ private struct Cable: View {
     }
 }
 
-/// Where a cable goes into the amp. For now it's drawn in code, a picture can take its place.
+/// What sticks out of a jack of the amp. For now it's drawn in code, a picture can take its place.
 private struct Plug: View {
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 3)
-            .fill(LinearGradient(colors: [.gray, .white, .gray], startPoint: .leading, endPoint: .trailing))
-            .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(.black.opacity(0.4)) }
-            .frame(width: 14, height: 24)
-            .shadow(color: .black.opacity(0.6), radius: 3, y: 2)
+        VStack(spacing: 0) {
+            RoundedRectangle(cornerRadius: 5)
+                .fill(LinearGradient(colors: [.gray, .white, .gray], startPoint: .leading, endPoint: .trailing))
+                .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.black.opacity(0.4)) }
+                .frame(width: 16, height: 22)
+            RoundedRectangle(cornerRadius: 2)
+                .fill(.black)
+                .frame(width: 10, height: 12)
+        }
+        .shadow(color: .black.opacity(0.6), radius: 3, y: 2)
     }
 }
