@@ -8,13 +8,26 @@ let package = Package(
     products: [
         .library(name: "KatanaCore", targets: ["KatanaCore"]),
         .library(name: "KatanaMIDI", targets: ["KatanaMIDI"]),
+        .library(name: "KatanaUI", targets: ["KatanaUI"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.27.1"),
     ],
     targets: [
         .target(name: "KatanaCore"),
         .target(name: "KatanaMIDI", dependencies: ["KatanaCore"]),
+        .target(
+            name: "KatanaUI",
+            dependencies: [
+                "KatanaCore",
+                "KatanaMIDI",
+                .product(name: "ComposableArchitecture", package: "swift-composable-architecture"),
+            ]
+        ),
         //a read-only command line check, to see what a real amp answers.
         .executableTarget(name: "katana-probe", dependencies: ["KatanaCore", "KatanaMIDI"]),
         .testTarget(name: "KatanaCoreTests", dependencies: ["KatanaCore"]),
         .testTarget(name: "KatanaMIDITests", dependencies: ["KatanaMIDI"]),
+        .testTarget(name: "KatanaUITests", dependencies: ["KatanaUI"]),
     ]
 )
