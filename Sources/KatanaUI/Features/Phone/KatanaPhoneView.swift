@@ -215,6 +215,7 @@ public struct KatanaPhoneView: View {
         if let problem = store.presets.problem { return problem }
         let slot = store.presets.selected?.label ?? "–"
         if store.sound.isReading { return "\(slot) · Loading..." }
+        if store.sound.isChangeLost { return "The amp didn't keep that change" }
         return store.sound.isEdited ? "\(slot) · Changed" : slot
     }
 

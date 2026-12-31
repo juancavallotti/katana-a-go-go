@@ -20,17 +20,23 @@ extension KatanaClient {
         return ret
     }
 
-    /// Asks again for the things people touch on the amp itself, the answers come through `messages`.
+    /// Asks for everything again, the answers come through `messages`.
     ///
-    /// The switches and knobs are only for when we are looking. If we are the ones moving the knobs, an answer that
-    /// was already on its way would move them back.
+    /// The amp doesn't tell us what another app changed, so this is the only way to know. An answer can be older than
+    /// what we just moved, whoever is listening has to deal with that.
     public func lookAgain() async throws {
         _ = try await read(AmpMemoryMap.currentMemory, length: 1)
+        try await sayHelloIfForgotten()
 
-        guard isLookOnly else { return try await sayHelloIfForgotten() }
-        for block in [SoundBlock.routing, .amp, .switches] {
+        for block in SoundBlock.allCases {
             _ = try await read(block.address(), length: block.length)
         }
+    }
+
+    /// What the amp has for this one, after everything we had to send is there.
+    public func value(of parameter: SoundParameter) async throws -> Int {
+        if await finishSendingChanges() { try await Task.sleep(for: timing.settleAfterLoad) }
+        return parameter.decode(try await read(parameter.address, length: parameter.width)[...])
     }
 
     /// Makes the amp sound like this, starting from whatever is playing. The saved presets are not touched.

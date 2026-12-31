@@ -223,6 +223,7 @@ struct AmpView: View {
     private var status: String {
         if let problem = presets.problem { return problem }
         if sound.isReading { return "Loading..." }
+        if sound.isChangeLost { return "The amp didn't keep that change" }
         if sound.isEdited { return "Changed, not saved" }
         return isPlayingFavorite ? "Playing your favorite" : " "
     }

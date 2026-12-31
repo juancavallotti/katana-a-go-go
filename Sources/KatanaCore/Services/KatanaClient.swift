@@ -182,6 +182,13 @@ public actor KatanaClient {
         }
     }
 
+    /// Gives back false when there was nothing to wait for.
+    func finishSendingChanges() async -> Bool {
+        guard let sendingChanges else { return false }
+        await sendingChanges.value
+        return true
+    }
+
     /// Whatever was on its way belongs to the sound we are leaving, it would ruin the next one.
     func dropQueuedChanges() {
         queuedChanges.removeAll()

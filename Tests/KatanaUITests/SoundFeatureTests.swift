@@ -13,20 +13,74 @@ struct SoundFeatureTests {
     @Test func movingAKnobTellsTheAmp() async {
 
         let sent = LockIsolated<[Int]>([])
+        let clock = TestClock()
         let store = TestStore(initialState: ready()) { SoundFeature() } withDependencies: {
             $0.ampClient.setParameter = { parameter, value in
                 #expect(parameter == AmpPanel.gain)
                 sent.withValue { $0.append(value) }
             }
+            $0.ampClient.value = { _ in 60 }
+            $0.continuousClock = clock
         }
 
-        await store.send(.changed(AmpPanel.gain, 60)) { $0.sound?[AmpPanel.gain] = 60 }
+        await store.send(.changed(AmpPanel.gain, 60)) {
+            $0.sound?[AmpPanel.gain] = 60
+            $0.moving = [AmpPanel.gain]
+        }
         #expect(store.state.isEdited)
 
         //staying in the same place is not a change.
         await store.send(.changed(AmpPanel.gain, 60))
-        await store.finish()
+        await clock.advance(by: .seconds(1))
+        await store.receive(.settled(AmpPanel.gain, ampHas: 60)) { $0.moving = [] }
         #expect(sent.value == [60])
+    }
+
+    /// An answer that was on its way when we moved the knob has the old value, and the knob can't jump back.
+    @Test func aKnobInMotionDoesntJump() async {
+
+        let clock = TestClock()
+        let store = TestStore(initialState: ready()) { SoundFeature() } withDependencies: {
+            $0.ampClient.setParameter = { _, _ in }
+            $0.ampClient.value = { _ in 62 }
+            $0.continuousClock = clock
+        }
+        store.exhaustivity = .off
+
+        await store.send(.changed(AmpPanel.gain, 60))
+        await clock.advance(by: .milliseconds(700))
+        await store.send(.changed(AmpPanel.gain, 62))
+        await clock.advance(by: .milliseconds(700))
+
+        //the rest of the same answer still counts.
+        await store.send(.ampChanged(AmpPanel.gain.address, [10, 35]))
+        #expect(store.state.sound?[AmpPanel.gain] == 62)
+        #expect(store.state.sound?[AmpPanel.volume] == 35)
+
+        await clock.advance(by: .milliseconds(300))
+        await store.receive(.settled(AmpPanel.gain, ampHas: 62))
+        await store.send(.ampChanged(AmpPanel.gain.address, [10]))
+        #expect(store.state.sound?[AmpPanel.gain] == 10)
+    }
+
+    @Test func tellsWhenTheAmpDoesntKeepAChange() async {
+
+        let clock = TestClock()
+        let store = TestStore(initialState: ready()) { SoundFeature() } withDependencies: {
+            $0.ampClient.setParameter = { _, _ in }
+            $0.ampClient.value = { _ in 5 }
+            $0.continuousClock = clock
+        }
+        store.exhaustivity = .off
+
+        await store.send(.changed(AmpPanel.gain, 60))
+        await clock.advance(by: .seconds(1))
+        await store.receive(.settled(AmpPanel.gain, ampHas: 5)) {
+            $0.sound?[AmpPanel.gain] = 5
+            $0.isChangeLost = true
+        }
+        await clock.advance(by: .seconds(6))
+        await store.receive(.lostChangeRead) { $0.isChangeLost = false }
     }
 
     /// Without an amp there's nothing to adjust, so the dialog can't stay open.
