@@ -1,6 +1,4 @@
-/// One of the 30 guitar memories, 10 banks with A, B and C.
-///
-/// NOTE: the amp has another 30 for bass, starting at index 35. For now we only handle guitar.
+/// One of the 30 memories, 10 banks with A, B and C. Guitar and bass have 30 each, see `InstrumentMode`.
 public struct PresetSlot: Hashable, Identifiable, Sendable {
 
     public static let slotsPerBank = 3

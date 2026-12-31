@@ -21,8 +21,8 @@ public enum AmpMemoryMap {
     static let savedMemories = AmpAddress(0x20, 0x10, 0x00, 0x00)..<AmpAddress(0x7F, 0x00, 0x00, 0x00)
 
     /// Memories are laid out one after the other following the active sound, with the same layout inside.
-    public static func savedSound(_ slot: PresetSlot) -> AmpAddress {
+    public static func savedSound(_ slot: PresetSlot, in mode: InstrumentMode = .guitar) -> AmpAddress {
         let step = AmpAddress(0x00, 0x10, 0x00, 0x00).linear
-        return activeSound.advanced(by: (slot.index + 1) * step)
+        return activeSound.advanced(by: (mode.firstMemory + slot.index + 1) * step)
     }
 }

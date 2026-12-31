@@ -16,6 +16,9 @@ assets/graphics/      not in git, the big originals of the pictures in Artwork.x
 ```bash
 swift test
 
+# with the amp plugged in, reads the preset names and changes nothing
+swift run katana-probe
+
 # generate the Xcode project and open it. Xcode asks to trust the TCA macros the first time.
 cd Apps/macOS && xcodegen && open Katana.xcodeproj
 ```
