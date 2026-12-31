@@ -8,7 +8,7 @@ struct RigView: View {
     let presets: StoreOf<PresetsFeature>
     let sound: StoreOf<SoundFeature>
 
-    private static let minHeight: CGFloat = 780
+    private static let minHeight: CGFloat = 860
 
     var body: some View {
         GeometryReader { geometry in

@@ -74,17 +74,17 @@ struct AmpCables: View {
         let edge = jack.y + 110
 
         Cable(color: route.color) {
-            $0.move(to: CGPoint(x: jack.x, y: jack.y + 12))
+            $0.move(to: CGPoint(x: jack.x, y: jack.y + Plug.size.height * (1 - Plug.capCenter) - 2))
             $0.addCurve(
                 to: CGPoint(x: x, y: edge),
-                control1: CGPoint(x: jack.x, y: jack.y + 75),
-                control2: CGPoint(x: x, y: jack.y + 50)
+                control1: CGPoint(x: jack.x, y: jack.y + 85),
+                control2: CGPoint(x: x, y: jack.y + 65)
             )
             $0.addLine(to: CGPoint(x: x, y: board.y - bend))
             $0.addQuadCurve(to: CGPoint(x: x + bend, y: board.y), control: CGPoint(x: x, y: board.y))
             $0.addLine(to: board)
         }
-        Plug().position(x: jack.x, y: jack.y + 5)
+        Plug().position(x: jack.x, y: jack.y + Plug.size.height * (0.5 - Plug.capCenter))
     }
 }
 
@@ -208,19 +208,18 @@ private struct Cable: View {
     }
 }
 
-/// What sticks out of a jack of the amp. For now it's drawn in code, a picture can take its place.
+/// What sticks out of a jack of the amp.
 private struct Plug: View {
 
+    static let size = CGSize(width: 25, height: 49)
+
+    /// The round part covers the hole, so that's what goes on the jack and not the middle of the picture.
+    static let capCenter: CGFloat = 0.25
+
     var body: some View {
-        VStack(spacing: 0) {
-            RoundedRectangle(cornerRadius: 5)
-                .fill(LinearGradient(colors: [.gray, .white, .gray], startPoint: .leading, endPoint: .trailing))
-                .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.black.opacity(0.4)) }
-                .frame(width: 16, height: 22)
-            RoundedRectangle(cornerRadius: 2)
-                .fill(.black)
-                .frame(width: 10, height: 12)
-        }
-        .shadow(color: .black.opacity(0.6), radius: 3, y: 2)
+        Artwork.cablePlugFront
+            .resizable()
+            .frame(width: Self.size.width, height: Self.size.height)
+            .shadow(color: .black.opacity(0.6), radius: 3, y: 2)
     }
 }

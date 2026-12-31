@@ -76,7 +76,8 @@ struct AmpView: View {
         Artwork.logo
             .resizable()
             .scaledToFit()
-            .frame(width: 190)
+            //in a small window the big one ends on top of the button.
+            .frame(width: isCompact ? 110 : 190)
             .shadow(color: .black, radius: 2, y: 2)
             .padding(12)
             .accessibilityLabel("Katana a go²")
