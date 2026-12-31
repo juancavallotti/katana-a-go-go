@@ -33,12 +33,14 @@ struct AudioDevice: Equatable {
         if chosen.id != kAudioObjectUnknown, chosen != amp, !chosen.streams(.output).isEmpty { return chosen }
 
         return all.first {
-            $0.value(kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn && !$0.streams(.output).isEmpty
+            $0.isBuiltIn && !$0.streams(.output).isEmpty
         }
     }
 
     var name: String { text(kAudioObjectPropertyName) }
     var uid: String { text(kAudioDevicePropertyDeviceUID) }
+
+    var isBuiltIn: Bool { value(kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn }
 
     var rate: Double {
         get { value(kAudioDevicePropertyNominalSampleRate) ?? 0 }

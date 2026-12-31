@@ -37,8 +37,8 @@ public final class AmpMonitor: @unchecked Sendable {
 
     /// From 0 to 1. It can change at any moment, also while it's playing.
     ///
-    /// The amp comes in very quiet over USB, and macOS has no level to turn up for it, so most of the slider makes it
-    /// louder. See `normalVolume`.
+    /// The amp already sends its loud notes close to the maximum, so above `normalVolume` we only win by turning those
+    /// down. A bit of that is fine, but with a lot of it everything sounds saturated.
     public var volume: Double {
         get { target.withLock { Double(cbrt($0 / Self.loudest)) } }
         //our ears are not linear, this curve makes the slider feel even from one end to the other.
@@ -49,9 +49,9 @@ public final class AmpMonitor: @unchecked Sendable {
     }
 
     /// Where the sound comes out just like the amp sends it.
-    public static let normalVolume = 0.4
+    public static let normalVolume = 0.63
 
-    //with the slider at the end, these are 24 dB more. The peaks are kept in place further down.
+    //with the slider at the end, these are 12 dB more. The Limiter takes care of the peaks.
     private static let loudest: Float = Float(1 / (normalVolume * normalVolume * normalVolume))
 
     //what the audio thread multiplies by.

@@ -12,6 +12,10 @@ final class MonitorPlayer: @unchecked Sendable {
     /// How many samples travel together. Fewer means less delay, but the computer has to be on time more often.
     private static let bufferSize = 128
 
+    //a bass still sounds like a bass without these, our ears fill in the low note from the ones above it.
+    //NOTE: the headphone jack of some computers counts as built in too, for now it loses them as well.
+    private static let lowestForSmallSpeakers = 90.0
+
     private let gain: OSAllocatedUnfairLock<Float>
     private let continuation: AsyncThrowingStream<Double, Error>.Continuation
 
@@ -88,29 +92,27 @@ final class MonitorPlayer: @unchecked Sendable {
 
         //headphones can bring their own microphone, and that's not what we want to hear.
         let sound = Self.sound(
-            gain: gain, skippingInputs: speakers.streams(.input).count, outputs: speakers.streams(.output).count
+            gain: gain, skippingInputs: speakers.streams(.input).count, outputs: speakers.streams(.output).count,
+            lowCut: speakers.isBuiltIn ? LowCut(below: Self.lowestForSmallSpeakers, rate: amp.rate) : nil
         )
         guard AudioDeviceCreateIOProcIDWithBlock(&playing, id, nil, sound) == noErr,
               AudioDeviceStart(id, playing) == noErr
         else { throw AmpMonitor.Failure.couldNotStart }
 
-        let samples = amp.delay(.input) + speakers.delay(.output) + 2 * joined.bufferSize
+        let samples = amp.delay(.input) + speakers.delay(.output) + 2 * joined.bufferSize + Limiter.delay
         return Double(samples) / amp.rate
     }
 
     /// The audio thread runs this one hundreds of times per second: no waiting and no asking for memory in here.
     static func sound(
-        gain: OSAllocatedUnfairLock<Float>, skippingInputs: Int, outputs: Int
+        gain: OSAllocatedUnfairLock<Float>, skippingInputs: Int, outputs: Int, lowCut: LowCut? = nil
     ) -> AudioDeviceIOBlock {
-
-        let ceiling = Self.ceiling, recovery = Self.recovery, patience = Self.patience
 
         //it starts from silence, so it comes in without a click.
         nonisolated(unsafe) var current: Float = 0
         nonisolated(unsafe) var target: Float = 0
-        //how loud the last notes were, it falls little by little.
-        nonisolated(unsafe) var peak: Float = 0
-        nonisolated(unsafe) var waited = 0
+        nonisolated(unsafe) let limiter = Limiter()
+        nonisolated(unsafe) var leftCut = lowCut, rightCut = lowCut
 
         return { _, input, _, output, _ in
 
@@ -143,26 +145,17 @@ final class MonitorPlayer: @unchecked Sendable {
             for frame in 0..<frames {
 
                 let volume = current + step * Float(frame + 1)
-                let one = ampLeft[frame] * volume, other = ampRight[frame] * volume
+                var one = ampLeft[frame] * volume, other = ampRight[frame] * volume
+                if let cut = leftCut?.process(one) { one = cut }
+                if let cut = rightCut?.process(other) { other = cut }
 
-                //a loud note turns everything down at once and then it comes back slowly, cutting it would sound harsh.
-                let loud = max(abs(one), abs(other))
-                if loud >= peak { peak = loud; waited = 0 } else if waited < patience { waited += 1 } else { peak = max(loud, peak * recovery) }
-                let limit = peak > ceiling ? ceiling / peak : 1
-                left[frame] = one * limit
-                right?[frame] = other * limit
+                let ret = limiter.process(one, other)
+                left[frame] = ret.left
+                right?[frame] = ret.right
             }
             current = target
         }
     }
-
-    //a bit under the maximum, so nothing breaks up on the way out.
-    static let ceiling: Float = 0.95
-    //the lowest string of a bass takes some 16 ms from one peak to the next. If the volume moves in between it bends the
-    //wave, and that sounds like distortion, so we wait a bit longer than that. These are samples at 48 kHz.
-    private static let patience = 960
-    //and then it takes around half a second to come back.
-    private static let recovery: Float = 0.99996
 
     /// One channel of a stream, where left and right come mixed one after the other.
     private struct Side {
