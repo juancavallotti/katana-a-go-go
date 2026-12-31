@@ -49,14 +49,11 @@ No amp around? Pick "Use the simulated amp" in the app, or start it with `--simu
 # signed, but macOS still warns about it. Good to try the script
 scripts/build_installer.sh
 
-# only once, saves your Apple login in the keychain with the name you give it
-xcrun notarytool store-credentials katana
-
 # signed and notarized, leaves the one we share in dist/Katana-a-Go-Go.dmg
-NOTARY_PROFILE=katana scripts/build_installer.sh
+scripts/build_installer.sh --notarize
 ```
 
-You need a Developer ID certificate in your keychain. **The certificate and the login never go in the repo.**
+You need a Developer ID certificate in your keychain, and the same Apple account in Xcode. **Neither ever goes in the repo.**
 
 ## Prerequisites
 

@@ -2,16 +2,16 @@
 #
 # Builds the installer people download.
 #
-#   scripts/build_installer.sh                                  signed, not notarized. Only good to try it.
-#   NOTARY_PROFILE=<profile> scripts/build_installer.sh         signed and notarized, this is the one we share.
+#   scripts/build_installer.sh               signed, not notarized. Only good to try it.
+#   scripts/build_installer.sh --notarize    signed and notarized by Apple, this is the one we share.
 #
-# Nothing secret lives here: the certificate and the notary profile stay in the keychain of whoever runs it.
+# Nothing secret lives here: the certificate is in the keychain of whoever runs it, and the Apple account in their Xcode.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SIGN_IDENTITY="${SIGN_IDENTITY:-Developer ID Application}"
-NOTARY_PROFILE="${NOTARY_PROFILE:-}"
+NOTARIZE="${1:-}"
 
 #the name lives with the app, so we only change it there.
 NAME="$(sed -n 's/^ *PRODUCT_NAME: *//p' Apps/macOS/project.yml)"
@@ -50,21 +50,66 @@ codesign --force --timestamp --options runtime --entitlements Apps/macOS/Katana.
     --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --deep --strict "$APP"
 
+if [ "$NOTARIZE" = "--notarize" ]; then
+
+    echo "Sending the app to Apple, they look for malware..."
+    #xcode only uploads archives, and an archive is a folder with the app and a plist that describes it.
+    ARCHIVE="$BUILD/$NAME.xcarchive"
+    rm -rf "$ARCHIVE" "$BUILD/notarized"
+    mkdir -p "$ARCHIVE/Products/Applications"
+    ditto "$APP" "$ARCHIVE/Products/Applications/$NAME.app"
+
+    #the team comes from the certificate, so this works for whoever signs.
+    TEAM="$(codesign -dvv "$APP" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+    from_app() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Contents/Info.plist"; }
+    describe() { /usr/libexec/PlistBuddy -c "Add :$1" "$ARCHIVE/Info.plist" > /dev/null; }
+    describe "ArchiveVersion integer 2"
+    describe "Name string $NAME"
+    describe "SchemeName string Katana"
+    describe "CreationDate date $(date)"
+    describe "ApplicationProperties dict"
+    describe "ApplicationProperties:ApplicationPath string Applications/$NAME.app"
+    describe "ApplicationProperties:CFBundleIdentifier string $(from_app CFBundleIdentifier)"
+    describe "ApplicationProperties:CFBundleShortVersionString string $(from_app CFBundleShortVersionString)"
+    describe "ApplicationProperties:CFBundleVersion string $(from_app CFBundleVersion)"
+    describe "ApplicationProperties:SigningIdentity string $SIGN_IDENTITY"
+    describe "ApplicationProperties:Team string $TEAM"
+
+    OPTIONS="$BUILD/upload.plist"
+    rm -f "$OPTIONS"
+    plutil -create xml1 "$OPTIONS"
+    plutil -insert method -string developer-id "$OPTIONS"
+    plutil -insert destination -string upload "$OPTIONS"
+    plutil -insert signingStyle -string manual "$OPTIONS"
+    plutil -insert signingCertificate -string "$SIGN_IDENTITY" "$OPTIONS"
+    plutil -insert teamID -string "$TEAM" "$OPTIONS"
+    xcodebuild -quiet -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$OPTIONS" \
+        -exportPath "$BUILD/upload"
+
+    echo "Waiting for Apple, it usually takes a few minutes..."
+    #it fails until Apple answers. After half an hour something is wrong, and Xcode's organizer says what.
+    for attempt in {1..60}; do
+        xcodebuild -quiet -exportNotarizedApp -archivePath "$ARCHIVE" -exportPath "$BUILD/notarized" \
+            > "$BUILD/notarize.log" 2>&1 && break
+        [ "$attempt" = 60 ] && { cat "$BUILD/notarize.log"; exit 1; }
+        sleep 30
+    done
+    rm -rf "$APP"
+    ditto "$BUILD/notarized/$NAME.app" "$APP"
+    #the ticket travels inside of the app, so it opens without internet too.
+    xcrun stapler validate "$APP"
+    spctl --assess --type execute --verbose "$APP"
+fi
+
 echo "Packing the installer..."
 ln -s /Applications "$BUILD/stage/Applications"
 hdiutil create -quiet -volname "$NAME" -srcfolder "$BUILD/stage" -format UDZO "$DMG"
 codesign --timestamp --sign "$SIGN_IDENTITY" "$DMG"
 
-if [ -z "$NOTARY_PROFILE" ]; then
+if [ "$NOTARIZE" != "--notarize" ]; then
     echo "Done, but not notarized: macOS will warn people about it. It's in $DMG"
     exit 0
 fi
-
-echo "Asking Apple to notarize it, this takes a few minutes..."
-xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
-#the ticket goes with the installer, so it opens without internet too.
-xcrun stapler staple "$DMG"
-spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 
 mkdir -p dist
 cp "$DMG" dist/
