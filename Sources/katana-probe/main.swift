@@ -4,6 +4,7 @@ import KatanaMIDI
 
 //a first look at the amp. It only asks questions, by default we don't write a single byte to it.
 //  --hello      announce ourselves like an editor does, in case the amp doesn't answer without it
+//  --dump FILE  save the settings of the 60 presets as json. It's not a backup, there are parts we don't read yet
 //  --simulated  use the amp that lives in memory
 
 let isSimulated = CommandLine.arguments.contains("--simulated")
@@ -37,6 +38,25 @@ do {
         for slot in PresetSlot.all {
             print("  \(slot.label)  \(try await client.name(of: slot, in: mode))")
         }
+    }
+
+    if let flag = CommandLine.arguments.firstIndex(of: "--dump"), CommandLine.arguments.indices.contains(flag + 1) {
+        let file = URL(filePath: CommandLine.arguments[flag + 1])
+        print("\nReading the settings of every preset...")
+
+        var dump: [String: [String: [UInt8]]] = [:]
+        for mode in InstrumentMode.allCases {
+            for slot in PresetSlot.all {
+                let sound = try await client.savedSound(slot, in: mode)
+                let blocks = SoundBlock.allCases.map { ("\($0)", sound.bytes(of: $0)) }
+                dump["\(mode.rawValue) \(slot.label)"] = Dictionary(uniqueKeysWithValues: blocks)
+            }
+        }
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        try encoder.encode(dump).write(to: file)
+        print("Saved to \(file.path())")
     }
 
     await client.disconnect()
