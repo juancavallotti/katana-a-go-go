@@ -46,24 +46,34 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    private static let guitarDrives = [
+        "Clean Boost", "Treble Boost", "Mid Boost", "Crunch OD", "Blues Drive", "Overdrive", "Natural OD", "Warm OD",
+        "Turbo OD", "T-Scream", "Distortion", "Fat DS", "DST+", "Guv DS", "Rat", "Metal Zone", "Metal DS", "60s Fuzz",
+        "Muff Fuzz", "Oct Fuzz", "HM-2", "Metal Core", "Centa OD",
+    ]
+
+    private static let bassDrives = [
+        "Blues OD", "Natural", "Guv DS", "Metal Zone", "Muff Fuzz", "Booster", "Bass OD", "Bass DS", "Bass MT",
+        "Bass Fuzz", "Bass Drv", "HiBand Drv", "Bass DI",
+    ]
+
     /// The types to choose from, as the value the amp uses and a name.
     public func types(for mode: InstrumentMode) -> [(value: Int, name: String)] {
         switch self {
         case .booster:
-            //they have proper names, but we don't know which number is which yet.
-            //the manual lists 23 for guitar and 13 for bass, and the presets on a real amp agree with that split.
-            switch mode {
-            case .guitar: (0...22).map { ($0, "Booster \($0 + 1)") }
-            case .bass: (23...35).map { ($0, "Drive \($0 - 22)") }
-            }
+            //one list for both modes, bass starts where guitar ends. The bass ones follow the order of the BOSS app, where
+            //we saw 23 for the first one and 28 for the booster.
+            let names = Self.guitarDrives + Self.bassDrives
+            let mine = mode == .guitar ? Self.guitarDrives.indices : Self.guitarDrives.count..<names.count
+            return mine.map { ($0, names[$0]) }
         case .compressor:
-            numbered(["Compressor", "Limiter"])
+            return numbered(["Compressor", "Limiter"])
         case .mod, .fx:
-            ModEffect.available(in: mode).map { ($0.type, $0.name) }
+            return ModEffect.available(in: mode).map { ($0.type, $0.name) }
         case .delay1, .delay2:
-            numbered(["Digital", "Pan", "Stereo", "Analog", "Tape Echo", "Reverse", "Modulate", "SDE-3000"])
+            return numbered(["Digital", "Pan", "Stereo", "Analog", "Tape Echo", "Reverse", "Modulate", "SDE-3000"])
         case .reverb:
-            numbered(["Plate", "Room", "Hall", "Spring", "Modulate"])
+            return numbered(["Plate", "Room", "Hall", "Spring", "Modulate"])
         }
     }
 

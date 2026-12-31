@@ -147,4 +147,14 @@ struct SoundOnTheAmpTests {
 
         #expect(try await client.activeSound() == untouched)
     }
+
+    /// Seen on the real amp while the BOSS app was choosing them.
+    @Test func theDrivesHaveTheNamesOfTheBossApp() {
+
+        let bass = Dictionary(uniqueKeysWithValues: Pedal.booster.types(for: .bass).map { ($0.value, $0.name) })
+        #expect(bass[23] == "Blues OD")
+        #expect(bass[28] == "Booster")
+        #expect(bass.keys.sorted() == Array(23...35))
+        #expect(Pedal.booster.types(for: .guitar).map(\.value) == Array(0...22))
+    }
 }
