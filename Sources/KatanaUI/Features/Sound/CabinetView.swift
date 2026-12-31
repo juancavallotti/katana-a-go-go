@@ -9,16 +9,11 @@ struct CabinetView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            //for now these are symbols, the real picture goes here when we have it.
-            Image(systemName: "hifispeaker.fill")
-                .font(.system(size: 64))
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "music.mic")
-                        .font(.system(size: 30))
-                        .shadow(color: .black, radius: 3)
-                        .offset(x: 14, y: 4)
-                }
-                .foregroundStyle(.secondary)
+            Artwork.cabinet
+                .resizable()
+                .scaledToFit()
+                //it's as dark as the amp, without this it gets lost.
+                .brightness(0.08)
                 .accessibilityHidden(true)
 
             if let sound = store.sound, !SignalChain.cabinets(for: sound.mode).isEmpty {
@@ -36,7 +31,8 @@ struct CabinetView: View {
                     .font(.system(size: 13, weight: .semibold))
             }
         }
-        .frame(width: 140)
+        .padding(10)
+        .frame(width: 170)
         .frame(maxHeight: .infinity)
         .texture(Artwork.ampPanel)
         .clipShape(.rect(cornerRadius: 8))

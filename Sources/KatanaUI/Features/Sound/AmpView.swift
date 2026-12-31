@@ -65,13 +65,14 @@ struct AmpView: View {
         .overlay(alignment: .topLeading) { logo }
     }
 
-    //for now it's only text, the badge goes here when we have the picture.
     private var logo: some View {
-        Text("Katana a go²")
-            .font(.custom("Snell Roundhand", size: 26).bold())
-            .foregroundStyle(.white.opacity(0.85))
+        Artwork.logo
+            .resizable()
+            .scaledToFit()
+            .frame(width: 190)
             .shadow(color: .black, radius: 2, y: 2)
             .padding(12)
+            .accessibilityLabel("Katana a go²")
     }
 
     private var panel: some View {
