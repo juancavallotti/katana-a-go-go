@@ -50,6 +50,12 @@ struct PedalboardsView: View {
             }
         }
         .texture(Artwork.pedalboard)
+        .sheet(item: Binding(
+            get: { store.openPedal },
+            set: { if $0 == nil { store.send(.pedalClosed) } }
+        )) {
+            PedalEditorView(pedal: $0, store: store)
+        }
     }
 
     private func board(
@@ -83,7 +89,8 @@ struct PedalboardsView: View {
                             pedal: pedal,
                             sound: store.sound ?? Sound(),
                             width: pedalWidth,
-                            onChange: { store.send(.changed($0, $1)) }
+                            onChange: { store.send(.changed($0, $1)) },
+                            onOpen: { store.send(.pedalOpened(pedal)) }
                         )
                         //not on the scroll view, looking at all the pedals is always fine.
                         .disabled(store.sound == nil || store.isReading || store.isLookOnly)

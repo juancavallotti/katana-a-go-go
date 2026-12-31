@@ -6,6 +6,7 @@ public struct SoundParameter: Hashable, Sendable {
         /// The middle is zero, "-10" or "+10".
         case centered(at: Int)
         case milliseconds
+        case percent
         /// Reverb time, the amp counts tenths of a second starting at 0.1.
         case tenthsOfSecond
         /// The amp stores a position in the list of standard frequencies.
@@ -19,6 +20,15 @@ public struct SoundParameter: Hashable, Sendable {
         case halfDecibels(center: Int)
         /// For lists we show from 1, like people count.
         case number
+        /// The same, but the first one has a name of its own.
+        case numberOr(String)
+        /// The first one is off, and then it counts from 0.
+        case offAndUp
+        /// A piece of the list of frequencies, starting at this position.
+        case frequencyFrom(Int)
+        case halfMilliseconds
+        /// One out of a few things that have a name.
+        case choice([String])
     }
 
     public let block: SoundBlock
@@ -64,6 +74,11 @@ public struct SoundParameter: Hashable, Sendable {
 
     var width: Int { isWide ? 4 : 1 }
 
+    /// The names to choose from, nil when it's something that goes up and down.
+    public var choices: [String]? {
+        if case let .choice(names) = style { names } else { nil }
+    }
+
     public func clamp(_ value: Int) -> Int {
         min(max(value, range.lowerBound), range.upperBound)
     }
@@ -85,6 +100,8 @@ public struct SoundParameter: Hashable, Sendable {
             return value > center ? "+\(value - center)" : "\(value - center)"
         case .milliseconds:
             return "\(value) ms"
+        case .percent:
+            return "\(value)%"
         case .tenthsOfSecond:
             return "\((value + 1) / 10).\((value + 1) % 10) s"
         case .frequency:
@@ -101,6 +118,16 @@ public struct SoundParameter: Hashable, Sendable {
             return "\(sign)\(abs(halves) / 2)\(halves.isMultiple(of: 2) ? "" : ".5")"
         case .number:
             return "\(value + 1)"
+        case let .numberOr(first):
+            return value == 0 ? first : "\(value)"
+        case .offAndUp:
+            return value == 0 ? "Off" : "\(value - 1)"
+        case let .frequencyFrom(start):
+            return Self.frequencies[min(max(value + start, 0), Self.frequencies.count - 1)]
+        case .halfMilliseconds:
+            return "\(value / 2)\(value.isMultiple(of: 2) ? "" : ".5") ms"
+        case let .choice(names):
+            return names.indices.contains(value) ? names[value] : "\(value)"
         }
     }
 }

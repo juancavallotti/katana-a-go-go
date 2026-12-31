@@ -39,16 +39,55 @@ struct SoundTests {
 
                 #expect(knobs.allSatisfy { $0.offset + $0.width <= $0.block.length }, "\(pedal.name) \(type.name)")
                 #expect(Set(knobs.map(\.offset)).count == knobs.count, "\(pedal.name) \(type.name)")
-                //nobody knows the knobs of the defretter yet.
-                #expect((1...(pedal.isWide ? 11 : 4)).contains(knobs.count) || type.name == "Defretter", "\(pedal.name) \(type.name)")
+                #expect((1...(pedal.isWide ? 11 : 4)).contains(knobs.count), "\(pedal.name) \(type.name)")
+
+                let settings = pedal.settings(in: sound)
+                #expect(settings.allSatisfy { $0.offset + $0.width <= $0.block.length }, "\(pedal.name) \(type.name)")
+                #expect(Set(settings.map(\.name)).count == settings.count, "\(pedal.name) \(type.name)")
+                #expect(Set(knobs).isSubset(of: settings), "\(pedal.name) \(type.name)")
             }
         }
     }
 
     @Test func modEffectsDontStepOnEachOther() {
-        let offsets = ModEffect.all.flatMap { $0.knobs.map(\.offset) }
+        let offsets = ModEffect.all.flatMap { $0.settings.flatMap { Array($0.offset..<($0.offset + ($0.isWide ? 4 : 1))) } }
         #expect(Set(offsets).count == offsets.count)
+
+        //and together they fill the block. What's left is the user scale of the harmonist and the two mysteries of the
+        //defretter.
+        let missing = Set(0..<SoundBlock.mod.length).subtracting(offsets)
+        #expect(missing == Set(161...184).union([222, 223]))
         #expect(ModEffect.all.map(\.type) == Array(0...33))
+    }
+
+    /// The amp has a setting for the level and one for the direct sound right next to it, and we had them mixed up.
+    @Test func theTouchWahMovesItsOwnLevel() {
+        #expect(ModEffect.knobs(for: 12, in: .mod).last?.offset == 66)
+        #expect(ModEffect.knobs(for: 32, in: .mod).last?.offset == 235)
+    }
+
+    @Test func settingsReadLikeInTheGuide() {
+
+        func text(_ pedal: Pedal, type: Int, _ name: String, _ value: Int) -> String? {
+            var sound = Sound()
+            if let parameter = pedal.typeParameter { sound[parameter] = type }
+            return pedal.settings(in: sound).first { $0.name == name }?.text(for: value)
+        }
+        #expect(text(.mod, type: 0, "Crossover", 0) == "100 Hz")
+        #expect(text(.mod, type: 0, "Crossover", 16) == "4 kHz")
+        #expect(text(.mod, type: 0, "Low Pre-delay", 7) == "3.5 ms")
+        #expect(text(.fx, type: 2, "Step Rate", 0) == "Off")
+        #expect(text(.fx, type: 2, "Step Rate", 101) == "100")
+        #expect(text(.fx, type: 23, "Harmony 1", 16) == "+3rd")
+        #expect(text(.fx, type: 28, "Low Freq", 0) == "31.5 Hz")
+        #expect(text(.fx, type: 28, "High Freq", 10) == "8 kHz")
+        #expect(text(.compressor, type: 1, "Ratio", 17) == "INF:1")
+
+        //these only exist for one type.
+        #expect(text(.delay1, type: 1, "Tap Time", 50) == "50%")
+        #expect(text(.delay1, type: 0, "Tap Time", 50) == nil)
+        #expect(text(.reverb, type: 3, "Color", 50) == "50")
+        #expect(text(.reverb, type: 0, "Color", 50) == nil)
     }
 
     @Test func appliesChangesFromTheAmp() {

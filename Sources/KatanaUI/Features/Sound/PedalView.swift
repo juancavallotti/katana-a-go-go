@@ -8,6 +8,8 @@ struct PedalView: View {
     /// Of a normal pedal, the wide ones take more.
     let width: CGFloat
     let onChange: (SoundParameter, Int) -> Void
+    /// Nil when we are already looking at it up close.
+    var onOpen: (() -> Void)?
 
     private var height: CGFloat { width / Artwork.pedalBodyRatio }
     private var faceHeight: CGFloat { height * (pedal.isWide ? Artwork.widePedalFaceShare : Artwork.pedalFaceShare) }
@@ -47,6 +49,7 @@ struct PedalView: View {
                 typeMenu
                 Spacer(minLength: 0)
                 positionButton
+                openButton
                 Led(isOn: isOn, size: width * 0.1)
             }
 
@@ -115,6 +118,20 @@ struct PedalView: View {
                 .background(.black.opacity(0.25), in: .capsule)
                 .accessibilityLabel("\(name) position")
                 .accessibilityValue(isAfter ? "After the amp" : "Before the amp")
+        }
+    }
+
+    @ViewBuilder
+    private var openButton: some View {
+        if let onOpen {
+            Button(action: onOpen) {
+                Image(systemName: "switch.2")
+                    .font(labelFont)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help("Change the type and all the settings")
+            .accessibilityLabel("\(name) settings")
         }
     }
 

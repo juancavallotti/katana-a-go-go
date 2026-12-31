@@ -29,6 +29,17 @@ struct SoundFeatureTests {
         #expect(sent.value == [60])
     }
 
+    /// Without an amp there's nothing to adjust, so the dialog can't stay open.
+    @Test func aPedalOpensAndClosesByItselfWhenTheAmpLeaves() async {
+
+        let store = TestStore(initialState: ready()) { SoundFeature() }
+
+        await store.send(.pedalOpened(.fx)) { $0.openPedal = .fx }
+        await store.send(.pedalClosed) { $0.openPedal = nil }
+        await store.send(.pedalOpened(.reverb)) { $0.openPedal = .reverb }
+        await store.send(.ampLeft) { $0 = SoundFeature.State() }
+    }
+
     @Test func knobsWaitWhileTheSoundIsBeingRead() async {
 
         var state = ready()
