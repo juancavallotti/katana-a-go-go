@@ -96,4 +96,49 @@ struct PresetsFeatureTests {
         await store.send(.favoriteTapped(slots[5])) { $0.$favorites.withLock { $0 = [5] } }
         await store.send(.favoriteTapped(slots[5])) { $0.$favorites.withLock { $0 = [] } }
     }
+
+    @Test func aFavoriteComesBackWithItsSound() async {
+
+        var kept = Sound()
+        kept[SignalChain.chain] = 8
+        let played = LockIsolated<[Sound]>([])
+
+        let store = TestStore(initialState: PresetsFeature.State()) { PresetsFeature() } withDependencies: {
+            $0.ampClient.loadPreset = { _ in }
+            $0.ampClient.play = { sound in played.withValue { $0.append(sound) } }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.soundKept(slots[5], kept))
+        #expect(store.state.isFavorite(slots[5]))
+        await store.send(.presetTapped(slots[5]))
+        await store.receive(.loadFinished(slots[5]))
+        #expect(played.value == [kept])
+
+        //without the star it's the preset as the amp has it, but the sound waits in case the tap was a mistake.
+        await store.send(.favoriteTapped(slots[5]))
+        await store.send(.reloadTapped)
+        await store.receive(.loadFinished(slots[5]))
+        #expect(played.value == [kept])
+
+        await store.send(.favoriteTapped(slots[5]))
+        #expect(store.state.favoriteSound(of: slots[5]) == kept)
+    }
+
+    /// The favorites from before we kept the sound only have the star.
+    @Test func anOldFavoriteLoadsThePreset() async {
+
+        var state = PresetsFeature.State()
+        state.$favorites.withLock { $0 = [3] }
+        let store = TestStore(initialState: state) { PresetsFeature() } withDependencies: {
+            //play is not faked, so the test fails if somebody uses it.
+            $0.ampClient.loadPreset = { _ in }
+        }
+
+        await store.send(.presetTapped(slots[3])) { $0.loading = slots[3] }
+        await store.receive(.loadFinished(slots[3])) {
+            $0.current = slots[3]
+            $0.loading = nil
+        }
+    }
 }

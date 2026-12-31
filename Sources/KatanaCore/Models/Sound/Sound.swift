@@ -6,11 +6,15 @@ import Foundation
 /// they are not lost. `SoundParameter` is the way to get something meaningful out of here.
 public struct Sound: Equatable, Sendable {
 
-    private var blocks: [SoundBlock: [UInt8]]
+    private(set) var blocks: [SoundBlock: [UInt8]]
 
     /// Starts with everything at zero.
     public init() {
         blocks = Dictionary(uniqueKeysWithValues: SoundBlock.allCases.map { ($0, Array(repeating: 0, count: $0.length)) })
+    }
+
+    init(blocks: [SoundBlock: [UInt8]]) {
+        self.blocks = blocks
     }
 
     public subscript(parameter: SoundParameter) -> Int {
@@ -31,7 +35,7 @@ public struct Sound: Equatable, Sendable {
     }
 
     public func bytes(of block: SoundBlock) -> [UInt8] {
-        blocks[block] ?? []
+        blocks[block] ?? Array(repeating: 0, count: block.length)
     }
 
     /// Takes a change that happened on the amp. Anything outside of the playing sound is ignored.

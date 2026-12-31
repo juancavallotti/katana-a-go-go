@@ -105,8 +105,10 @@ struct AmpView: View {
                 }
                 .labelsHidden()
                 if mode == .bass { shapePicker }
-                Button("Undo changes") { presets.send(.reloadTapped) }
-                    .disabled(!sound.isEdited)
+                Button(sound.isEdited || favorite == nil ? "Undo changes" : "Play my favorite") { presets.send(.reloadTapped) }
+                    .disabled(!sound.isEdited && (favorite == nil || isPlayingFavorite))
+                Button(isFavorite ? "Update favorite" : "Add to favorites") { keepSound() }
+                    .disabled(isPlayingFavorite || presets.loading != nil)
             }
             .fixedSize()
         }
@@ -176,11 +178,28 @@ struct AmpView: View {
             .brightness(0.06)
     }
 
+    private var isFavorite: Bool { presets.selected.map(presets.state.isFavorite) ?? false }
+
+    private var favorite: Sound? { presets.selected.flatMap(presets.state.favoriteSound) }
+
+    /// Loading the preset with the buttons on the amp brings the original, so having the star is not enough.
+    private var isPlayingFavorite: Bool {
+        guard let favorite, let playing = sound.sound else { return false }
+        return favorite.soundsLike(playing)
+    }
+
+    private func keepSound() {
+        guard let slot = presets.selected, let playing = sound.sound else { return }
+        presets.send(.soundKept(slot, playing))
+    }
+
     private var name: String {
         presets.selected.flatMap { presets.presets[id: $0]?.name } ?? sound.sound?.name ?? "…"
     }
 
     private var status: String {
-        presets.problem ?? (sound.isEdited ? "Changed, not saved" : " ")
+        if let problem = presets.problem { return problem }
+        if sound.isEdited { return "Changed, not saved" }
+        return isPlayingFavorite ? "Playing your favorite" : " "
     }
 }

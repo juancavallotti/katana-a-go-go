@@ -47,6 +47,38 @@ struct AppFeatureTests {
         #expect(store.state.connection == .disconnected(reason: nil))
     }
 
+    /// Star a sound with another chain, leave, come back, and it should be like we left it.
+    @Test func theStarKeepsTheChain() async {
+
+        let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
+            $0.ampClient = .liveValue
+            $0.continuousClock = TestClock()
+        }
+        store.exhaustivity = .off
+        store.timeout = .seconds(5)
+        let slots = PresetSlot.all
+
+        await store.send(.connectTapped(.simulated(.bass)))
+        await store.receive(.presets(.nameRead(slots[29], "Bass 10-C")))
+
+        await store.send(.sound(.changed(SignalChain.chain, 8)))
+        await store.send(.presets(.favoriteTapped(slots[0])))
+        await store.receive(\.presets.soundKept)
+        #expect(!store.state.sound.isEdited)
+
+        await store.send(.presets(.presetTapped(slots[2])))
+        await store.receive(\.sound.soundRead)
+        #expect(store.state.sound.sound?[SignalChain.chain] == 7)
+
+        await store.send(.presets(.presetTapped(slots[0])))
+        await store.receive(\.sound.soundRead)
+        #expect(store.state.sound.sound?[SignalChain.chain] == 8)
+        #expect(store.state.presets.problem == nil)
+
+        await store.send(.disconnectTapped)
+        await store.finish()
+    }
+
     @Test func explainsWhenThereIsNoAmp() async {
 
         let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
