@@ -9,6 +9,7 @@ let package = Package(
         .library(name: "KatanaCore", targets: ["KatanaCore"]),
         .library(name: "KatanaMIDI", targets: ["KatanaMIDI"]),
         .library(name: "KatanaUI", targets: ["KatanaUI"]),
+        .library(name: "KatanaAgent", targets: ["KatanaAgent"]),
     ],
     dependencies: [
         .package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.27.1"),
@@ -17,9 +18,11 @@ let package = Package(
         .target(name: "KatanaCore"),
         .target(name: "KatanaMIDI", dependencies: ["KatanaCore"]),
         .target(name: "KatanaAudio", dependencies: ["KatanaCore"]),
+        .target(name: "KatanaAgent", dependencies: ["KatanaCore"]),
         .target(
             name: "KatanaUI",
             dependencies: [
+                "KatanaAgent",
                 "KatanaCore",
                 "KatanaMIDI",
                 "KatanaAudio",
@@ -29,9 +32,12 @@ let package = Package(
         ),
         //a read-only command line check, to see what a real amp answers.
         .executableTarget(name: "katana-probe", dependencies: ["KatanaCore", "KatanaMIDI"]),
+        //what the AI agents start, the Mac app brings its own copy inside.
+        .executableTarget(name: "katana-mcp", dependencies: ["KatanaAgent"]),
         .testTarget(name: "KatanaCoreTests", dependencies: ["KatanaCore"]),
         .testTarget(name: "KatanaMIDITests", dependencies: ["KatanaMIDI"]),
         .testTarget(name: "KatanaAudioTests", dependencies: ["KatanaAudio"]),
+        .testTarget(name: "KatanaAgentTests", dependencies: ["KatanaAgent"]),
         .testTarget(name: "KatanaUITests", dependencies: ["KatanaUI"]),
     ]
 )

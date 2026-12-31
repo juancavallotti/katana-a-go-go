@@ -21,6 +21,8 @@ struct AppFeature {
         var monitor = MonitorFeature.State()
         //nil when it's closed.
         @Presents var tuner: TunerFeature.State?
+        /// Nil when there's nothing from an AI agent in this sound.
+        var agentWork: AgentWork?
 
         //a real amp starts locked, somebody has to say that it's fine to change things on it.
         @Shared(.appStorage("controlsUnlocked")) var isUnlocked = false
@@ -44,6 +46,10 @@ struct AppFeature {
         case presets(PresetsFeature.Action)
         case sound(SoundFeature.Action)
         case monitor(MonitorFeature.Action)
+        case appOpened
+        case agentAsked(AgentCall)
+        case agentUndoTapped
+        case agentKeepTapped
         case tunerTapped
         case tuner(PresentationAction<TunerFeature.Action>)
     }
@@ -51,6 +57,7 @@ struct AppFeature {
     private enum CancelID { case connection, looking, tunerMode }
 
     @Dependency(\.ampClient) var ampClient
+    @Dependency(\.agentClient) var agentClient
     @Dependency(\.continuousClock) var clock
 
     var body: some ReducerOf<Self> {
@@ -65,6 +72,23 @@ struct AppFeature {
         }
         Reduce { state, action in
             switch action {
+            case .appOpened:
+                return .run { send in
+                    for await call in try agentClient.calls() { await send(.agentAsked(call)) }
+                } catch: { _, _ in
+                    //another copy of the app has the agents, and everything else works the same without them.
+                }
+
+            case let .agentAsked(call):
+                return answer(call, &state)
+
+            case .agentUndoTapped:
+                return undoAgent(&state)
+
+            case .agentKeepTapped:
+                state.agentWork = nil
+                return .none
+
             case let .connectTapped(source):
                 state.connection = .connecting
                 state.source = source
@@ -173,7 +197,13 @@ struct AppFeature {
             case .presets(.loadFinished), .presets(.loadFailed):
                 return .send(.sound(.read))
 
+            case .sound(.presetIsChanging), .sound(.ampLeft), .sound(.readFailed):
+                //what the agent did is gone with the sound.
+                state.agentWork = nil
+                return .none
+
             case let .sound(.soundRead(sound)):
+                state.agentWork = nil
                 guard state.presets.mode != sound.mode else { return .none }
                 return .send(.presets(.ampFound(sound.mode)))
 

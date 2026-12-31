@@ -42,9 +42,11 @@ for package in "$BUILD"/xcode/SourcePackages/checkouts/*/; do
 done
 
 echo "Signing..."
-#from the inside out, the app can only be signed once everything in it is. For now it's only a swift library.
+#from the inside out, the app can only be signed once everything in it is.
 find "$APP/Contents/Frameworks" -name '*.dylib' -exec \
     codesign --force --timestamp --options runtime --sign "$SIGN_IDENTITY" {} \;
+codesign --force --timestamp --options runtime --identifier com.juancavallotti.katana-a-go-go.mcp \
+    --sign "$SIGN_IDENTITY" "$APP/Contents/MacOS/katana-mcp"
 #the hardened runtime is a must for notarizing, and with it the tuner needs the entitlement to hear the amp.
 codesign --force --timestamp --options runtime --entitlements Apps/macOS/Katana.entitlements \
     --sign "$SIGN_IDENTITY" "$APP"

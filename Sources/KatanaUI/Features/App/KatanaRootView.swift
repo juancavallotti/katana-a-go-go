@@ -36,7 +36,10 @@ public struct KatanaRootView: View {
                 }
         }
         .sheet(item: $store.scope(state: \.tuner, action: \.tuner)) { TunerView(store: $0) }
-        .task { store.send(.connectTapped(firstSource)) }
+        .task {
+            store.send(.appOpened)
+            store.send(.connectTapped(firstSource))
+        }
     }
 
     @ViewBuilder private var detail: some View {
@@ -59,7 +62,11 @@ public struct KatanaRootView: View {
                 sound: store.scope(state: \.sound, action: \.sound)
             )
             .safeAreaInset(edge: .top, spacing: 0) {
-                if store.isLookOnly { LookOnlyBar { store.send(.unlockTapped) } }
+                if store.isLookOnly {
+                    LookOnlyBar { store.send(.unlockTapped) }
+                } else if let work = store.agentWork {
+                    AgentBar(work: work, undo: { store.send(.agentUndoTapped) }, keep: { store.send(.agentKeepTapped) })
+                }
             }
         }
     }
