@@ -1,0 +1,30 @@
+name: Katana
+
+options:
+  bundleIdPrefix: com.juancavallotti
+  deploymentTarget:
+    macOS: "14.0"
+
+packages:
+  KatanaKit:
+    path: ../..
+
+targets:
+  Katana:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    dependencies:
+      - package: KatanaKit
+        product: KatanaUI
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Katana a Go Go
+        NSBluetoothAlwaysUsageDescription: To connect to your Katana:GO when there is no cable.
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.juancavallotti.katana-a-go-go
+      SWIFT_VERSION: "6.0"
+      #signs to run locally, no developer account needed.
+      CODE_SIGN_IDENTITY: "-"
+    scheme: {}
