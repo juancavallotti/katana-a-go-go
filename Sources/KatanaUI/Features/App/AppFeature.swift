@@ -18,6 +18,8 @@ struct AppFeature {
         var source: AmpClient.Source?
         var presets = PresetsFeature.State()
         var sound = SoundFeature.State()
+        //nil when it's closed.
+        @Presents var tuner: TunerFeature.State?
 
         //a real amp starts locked, somebody has to say that it's fine to change things on it.
         @Shared(.appStorage("controlsUnlocked")) var isUnlocked = false
@@ -40,6 +42,8 @@ struct AppFeature {
         case ampLeft
         case presets(PresetsFeature.Action)
         case sound(SoundFeature.Action)
+        case tunerTapped
+        case tuner(PresentationAction<TunerFeature.Action>)
     }
 
     private enum CancelID { case connection, looking }
@@ -91,7 +95,12 @@ struct AppFeature {
                 //a new connection is the simplest way to be sure.
                 return state.source.map { .send(.connectTapped($0)) } ?? .none
 
+            case .tunerTapped:
+                state.tuner = state.source.map { TunerFeature.State(source: $0) }
+                return .none
+
             case .disconnectTapped:
+                state.tuner = nil
                 state.source = nil
                 state.connection = .disconnected(reason: nil)
                 return .merge(
@@ -129,6 +138,7 @@ struct AppFeature {
                 )
 
             case .ampLeft:
+                state.tuner = nil
                 state.connection = .disconnected(reason: "The amp got disconnected.")
                 return .merge(.send(.presets(.ampLeft)), .send(.sound(.ampLeft)), .cancel(id: CancelID.looking), waitForTheAmp(state))
 
@@ -151,9 +161,12 @@ struct AppFeature {
                 state.sound.original = sound
                 return .none
 
-            case .presets, .sound:
+            case .presets, .sound, .tuner:
                 return .none
             }
+        }
+        .ifLet(\.$tuner, action: \.tuner) {
+            TunerFeature()
         }
     }
 

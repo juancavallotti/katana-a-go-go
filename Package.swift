@@ -16,11 +16,13 @@ let package = Package(
     targets: [
         .target(name: "KatanaCore"),
         .target(name: "KatanaMIDI", dependencies: ["KatanaCore"]),
+        .target(name: "KatanaAudio", dependencies: ["KatanaCore"]),
         .target(
             name: "KatanaUI",
             dependencies: [
                 "KatanaCore",
                 "KatanaMIDI",
+                "KatanaAudio",
                 .product(name: "ComposableArchitecture", package: "swift-composable-architecture"),
             ],
             resources: [.process("Resources")]

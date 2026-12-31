@@ -19,7 +19,13 @@ enum Artwork {
     static let pedalboard = image("pedalboard")
     static let pedalBody = image("pedal-body")
     static let pedalKnob = image("pedal-knob")
+    static let tunerMeter = image("tuner-meter")
+    /// Without color, so it can be tinted with whatever it has to say.
+    static let tunerLamp = image("tuner-lamp")
     static let ledOff = image("led-off")
+
+    /// The part of the meter behind the glass, measured on the picture.
+    static let tunerWindow = CGRect(x: 0.071, y: 0.188, width: 0.858, height: 0.63)
 
     /// Width divided by height.
     static let pedalBodyRatio: CGFloat = 600 / 987

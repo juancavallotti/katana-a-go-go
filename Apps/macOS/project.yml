@@ -23,6 +23,7 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Katana a Go Go
+        NSMicrophoneUsageDescription: To hear your instrument through the amp and tune it. Nothing is recorded.
         NSBluetoothAlwaysUsageDescription: To connect to your Katana:GO when there is no cable.
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.juancavallotti.katana-a-go-go
