@@ -7,6 +7,7 @@ public enum KatanaError: Error, Equatable {
     case lookOnly
     case savedMemoryIsReadOnly(AmpAddress)
     case presetDidNotLoad(PresetSlot)
+    case soundDidNotStick
 }
 
 extension KatanaError: LocalizedError {
@@ -23,6 +24,8 @@ extension KatanaError: LocalizedError {
             "Refusing to write to \(address), that's where your saved presets live."
         case let .presetDidNotLoad(slot):
             "The amp didn't switch to \(slot.label)."
+        case .soundDidNotStick:
+            "The amp didn't take all the settings of your favorite."
         }
     }
 }

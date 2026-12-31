@@ -28,7 +28,7 @@ public enum SignalChain {
     /// Numbers are better than the wrong name.
     public static func cabinets(for mode: InstrumentMode) -> [(value: Int, name: String)] {
         switch mode {
-        case .guitar: cabinet.range.map { ($0, "Cabinet \($0 + 1)") }
+        case .guitar: cabinet.range.map { ($0, "Type \($0 + 1)") }
         case .bass: []
         }
     }

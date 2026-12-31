@@ -139,6 +139,18 @@ struct AppFeature {
                 guard state.presets.mode != sound.mode else { return .none }
                 return .send(.presets(.ampFound(sound.mode)))
 
+            case let .presets(.favoriteTapped(slot)):
+                //the star keeps what we are hearing. For the other presets there's nothing to hear yet.
+                guard state.presets.isFavorite(slot), state.presets.selected == slot, state.presets.loading == nil,
+                      !state.sound.isReading, let sound = state.sound.sound
+                else { return .none }
+                return .send(.presets(.soundKept(slot, sound)))
+
+            case let .presets(.soundKept(_, sound)):
+                //from here on this is what the changes are compared to.
+                state.sound.original = sound
+                return .none
+
             case .presets, .sound:
                 return .none
             }

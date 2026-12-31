@@ -17,6 +17,8 @@ struct CabinetView: View {
                 .accessibilityHidden(true)
 
             if let sound = store.sound, !SignalChain.cabinets(for: sound.mode).isEmpty {
+                Text("Cabinet")
+                    .font(.system(size: 13, weight: .semibold))
                 Picker("Cabinet", selection: Binding(
                     get: { sound[SignalChain.cabinet] },
                     set: { store.send(.changed(SignalChain.cabinet, $0)) }
@@ -27,8 +29,11 @@ struct CabinetView: View {
                 .fixedSize()
                 .disabled(store.isReading || store.isLookOnly)
             } else {
-                Text("Cabinet")
-                    .font(.system(size: 13, weight: .semibold))
+                //the amp has nothing to set here, better to say it than to have people looking for the control.
+                Text("The cabinet can only be changed in guitar mode")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
         }
         .padding(10)

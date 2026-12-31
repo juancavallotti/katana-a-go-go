@@ -33,6 +33,21 @@ extension KatanaClient {
         }
     }
 
+    /// Makes the amp sound like this, starting from whatever is playing. The saved presets are not touched.
+    ///
+    /// Only the differences are sent. It's fine to cancel this and load something else.
+    public func play(_ sound: Sound) async throws {
+
+        for change in sound.changes(from: try await activeSound()) {
+            try Task.checkCancellation()
+            try write(change.bytes, to: change.address)
+            try await Task.sleep(for: timing.betweenChanges)
+        }
+
+        //the amp never confirms a change, so the only way to know is to look.
+        guard sound.soundsLike(try await activeSound()) else { throw KatanaError.soundDidNotStick }
+    }
+
     /// Changes what we are hearing. It's gone when another preset is loaded, the saved ones are not touched.
     public func set(_ parameter: SoundParameter, to value: Int) {
         queueChange(parameter.encode(value), to: parameter.address)

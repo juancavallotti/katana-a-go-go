@@ -29,6 +29,8 @@ struct PresetsFeature {
 
         //favorites live in the app, the amp has no idea about them.
         @Shared(.favoritePresets) var favorites: Set<Int> = []
+        /// How each favorite sounded when it got the star. The ones we never heard only have the star.
+        @Shared(.favoriteSounds) var favoriteSounds: [Int: Sound] = [:]
 
         /// We highlight what was asked for right away, otherwise the app feels slow.
         var selected: PresetSlot? { loading ?? current }
@@ -38,6 +40,11 @@ struct PresetsFeature {
         }
 
         func isFavorite(_ slot: PresetSlot) -> Bool { favorites.contains(memory(of: slot)) }
+
+        /// Nil when it's not a favorite, or when we only have the star.
+        func favoriteSound(of slot: PresetSlot) -> Sound? {
+            isFavorite(slot) ? favoriteSounds[memory(of: slot)] : nil
+        }
 
         func memory(of slot: PresetSlot) -> Int { (mode ?? .guitar).memory(of: slot) }
     }
@@ -53,6 +60,7 @@ struct PresetsFeature {
         case nextTapped
         case previousTapped
         case favoriteTapped(PresetSlot)
+        case soundKept(PresetSlot, Sound)
         case loadFinished(PresetSlot)
         case loadFailed(String)
     }
@@ -106,10 +114,17 @@ struct PresetsFeature {
                 return step(by: -1, &state)
 
             case let .favoriteTapped(slot):
+                //the sound stays even without the star, so a tap by mistake doesn't lose a tone.
                 let memory = state.memory(of: slot)
                 state.$favorites.withLock { favorites in
                     if favorites.remove(memory) == nil { favorites.insert(memory) }
                 }
+                return .none
+
+            case let .soundKept(slot, sound):
+                let memory = state.memory(of: slot)
+                state.$favorites.withLock { _ = $0.insert(memory) }
+                state.$favoriteSounds.withLock { $0[memory] = sound }
                 return .none
 
             case let .loadFinished(slot):
@@ -132,8 +147,9 @@ struct PresetsFeature {
         state.loading = slot
         state.problem = nil
 
-        return .run { send in
+        return .run { [favorite = state.favoriteSound(of: slot)] send in
             try await ampClient.loadPreset(slot)
+            if let favorite { try await ampClient.play(favorite) }
             await send(.loadFinished(slot))
         } catch: { error, send in
             await send(.loadFailed(error.localizedDescription))
@@ -187,5 +203,12 @@ extension SharedKey where Self == FileStorageKey<Set<Int>> {
 
     static var favoritePresets: Self {
         .fileStorage(.applicationSupportDirectory.appending(components: "KatanaAGoGo", "favorite-presets.json"))
+    }
+}
+
+extension SharedKey where Self == FileStorageKey<[Int: Sound]> {
+
+    static var favoriteSounds: Self {
+        .fileStorage(.applicationSupportDirectory.appending(components: "KatanaAGoGo", "favorite-sounds.json"))
     }
 }
