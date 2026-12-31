@@ -30,8 +30,8 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
     /// The EQs can go right before the amp (0) or right after it (1).
     public var positionParameter: SoundParameter? {
         switch self {
-        case .eq1: SoundParameter(.eq1, 0, "Position", 0...1)
-        case .eq2: SoundParameter(.eq2, 0, "Position", 0...1)
+        case .eq1: SoundParameter(.eq1, 0, "Position", 0...1, style: .choice(Self.positions))
+        case .eq2: SoundParameter(.eq2, 0, "Position", 0...1, style: .choice(Self.positions))
         default: nil
         }
     }
@@ -68,6 +68,8 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
         case .noise: nil
         }
     }
+
+    private static let positions = ["Before the amp", "After the amp"]
 
     private static let guitarDrives = [
         "Clean Boost", "Treble Boost", "Mid Boost", "Crunch OD", "Blues Drive", "Overdrive", "Natural OD", "Warm OD",
@@ -151,6 +153,63 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Everything that can be changed for the type the pedal has now, the knobs included.
+    ///
+    /// This is the one list of what the amp can do. The screens draw it, and anything else that wants to work on a
+    /// sound should start from here too.
+    public func settings(in sound: Sound) -> [SoundParameter] {
+        switch self {
+        case .compressor:
+            compressorSettings(isLimiter: type(in: sound) == 1)
+        case .booster:
+            knobs(in: sound) + [
+                SoundParameter(.booster, 7, "Direct"),
+                SoundParameter(.booster, 4, "Solo", 0...1, style: .choice(ModEffect.offOn)),
+                SoundParameter(.booster, 5, "Solo Level"),
+            ]
+        case .mod:
+            ModEffect.settings(for: type(in: sound), in: .mod)
+        case .fx:
+            ModEffect.settings(for: type(in: sound), in: .fx)
+        case .delay1:
+            delaySettings(.delay1, type: type(in: sound))
+        case .delay2:
+            delaySettings(.delay2, type: type(in: sound))
+        case .reverb:
+            knobs(in: sound) + [
+                SoundParameter(.reverb, 11, "Direct"),
+                SoundParameter(.reverb, 7, "Low Cut", 0...17, style: .lowCut),
+                SoundParameter(.reverb, 8, "High Cut", 0...14, style: .highCut),
+                SoundParameter(.reverb, 9, "Density", 0...10),
+            ]
+            //only the spring has a color.
+            + (type(in: sound) == 3 ? [SoundParameter(.reverb, 12, "Color")] : [])
+        case .eq1, .eq2:
+            [positionParameter].compactMap { $0 } + knobs(in: sound)
+        case .noise:
+            knobs(in: sound)
+        }
+    }
+
+    private func compressorSettings(isLimiter: Bool) -> [SoundParameter] {
+        isLimiter
+            ? [
+                SoundParameter(.compressor, 6, "Model", 0...2, style: .choice(ModEffect.limiters)),
+                SoundParameter(.compressor, 7, "Attack"),
+                SoundParameter(.compressor, 8, "Threshold"),
+                SoundParameter(.compressor, 9, "Ratio", 0...17, style: .choice(ModEffect.ratios)),
+                SoundParameter(.compressor, 10, "Release"),
+                SoundParameter(.compressor, 11, "Level"),
+            ]
+            : [
+                SoundParameter(.compressor, 1, "Model", 0...6, style: .choice(ModEffect.compressors)),
+                SoundParameter(.compressor, 2, "Sustain"),
+                SoundParameter(.compressor, 3, "Attack"),
+                SoundParameter(.compressor, 4, "Tone", style: .centered(at: 50)),
+                SoundParameter(.compressor, 5, "Level"),
+            ]
+    }
+
     /// The graphic EQ is the only one that has sliders in place of knobs.
     public func hasSliders(in sound: Sound) -> Bool {
         isWide && type(in: sound) == 1
@@ -189,6 +248,33 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
             SoundParameter(block, 5, "Feedback"),
             SoundParameter(block, 7, "Level", 0...120),
         ]
+    }
+
+    private func delaySettings(_ block: SoundBlock, type: Int) -> [SoundParameter] {
+
+        var ret = delayKnobs(block) + [
+            SoundParameter(block, 8, "Direct"),
+            SoundParameter(block, 6, "High Cut", 0...14, style: .highCut),
+        ]
+        let (pan, modulate, sde3000) = (1, 6, 7)
+
+        if type == pan {
+            ret.append(SoundParameter(block, 9, "Tap Time", style: .percent))
+        }
+        if type == modulate || type == sde3000 {
+            ret += [SoundParameter(block, 10, "Mod Rate"), SoundParameter(block, 11, "Mod Depth")]
+        }
+        if type == sde3000 {
+            let phases = ["Normal", "Inverse"]
+            ret += [
+                SoundParameter(block, 16, "Modulation", 0...1, style: .choice(ModEffect.offOn)),
+                SoundParameter(block, 12, "Filter", 0...1, style: .choice(ModEffect.offOn)),
+                SoundParameter(block, 13, "Range", 0...1, style: .choice(["8 kHz", "17 kHz"])),
+                SoundParameter(block, 15, "Delay Phase", 0...1, style: .choice(phases)),
+                SoundParameter(block, 14, "Feedback Phase", 0...1, style: .choice(phases)),
+            ]
+        }
+        return ret
     }
 
     private func numbered(_ names: [String]) -> [(value: Int, name: String)] {

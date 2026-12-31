@@ -15,6 +15,8 @@ struct SoundFeature {
         var isReading = false
         var problem: String?
         var isLookOnly = false
+        /// The one we are looking at up close.
+        var openPedal: Pedal?
 
         var isEdited: Bool { sound != original }
     }
@@ -26,6 +28,8 @@ struct SoundFeature {
         case readFailed(String)
         case changed(SoundParameter, Int)
         case ampChanged(AmpAddress, [UInt8])
+        case pedalOpened(Pedal)
+        case pedalClosed
         case ampLeft
     }
 
@@ -82,6 +86,14 @@ struct SoundFeature {
                 //somebody moved a knob on the amp. While reading these are only the answers to our questions.
                 guard !state.isReading else { return .none }
                 state.sound?.apply(bytes, at: address)
+                return .none
+
+            case let .pedalOpened(pedal):
+                state.openPedal = pedal
+                return .none
+
+            case .pedalClosed:
+                state.openPedal = nil
                 return .none
 
             case .ampLeft:
