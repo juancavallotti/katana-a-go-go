@@ -1,6 +1,19 @@
 # katana-a-go-go
 
-A native Mac app to control the Boss Katana:GO, a bit more useful than whatever comes out of the box.
+Katana a Go Go, a native Mac app to control the Boss Katana:GO, a bit more useful than whatever comes out of the box.
+
+> [!IMPORTANT]
+> **This is not an official app.** It's not made, endorsed or supported by BOSS or Roland, and they have nothing to do with it. Please don't ask them for help with it. The official app is BOSS Tone Studio.
+
+## Installation
+
+1. Download the installer: [Katana-a-Go-Go.dmg](dist/Katana-a-Go-Go.dmg) (unofficial, not from BOSS)
+2. Open it and drag Katana a Go Go to Applications.
+3. Plug the amp with a USB-C cable, and open the app.
+
+It needs macOS 14 or newer, and works on Apple silicon and Intel. The first time you open the tuner, macOS asks for the microphone: that's how the app hears the amp, nothing is recorded.
+
+## What's inside
 
 ```
 Apps/macOS/           the Mac app, only a window around KatanaUI
@@ -9,6 +22,8 @@ Sources/KatanaMIDI/   the connection through Core MIDI, USB or Bluetooth
 Sources/KatanaAudio/  the sound of the amp over USB, for the tuner
 Sources/KatanaUI/     the screens and their logic, built with TCA. Works on macOS and iOS
 Sources/katana-probe/ command line check, reads the preset names and nothing else
+scripts/              builds the installer
+dist/                 the installer people download
 assets/graphics/      not in git, the big originals of the pictures in Artwork.xcassets
 ```
 
@@ -27,6 +42,18 @@ cd Apps/macOS && xcodegen && open Katana.xcodeproj
 No amp around? Pick "Use the simulated amp" in the app, or start it with `--simulated` or `--simulated-bass`.
 
 **Close Boss Tone Studio before connecting**, and back up your presets with it first. The app never writes to your saved presets, but this protocol is not official and it's better to be safe.
+
+## Building the installer
+
+```bash
+# signed, but macOS still warns about it. Good to try the script
+scripts/build_installer.sh
+
+# signed and notarized, leaves the one we share in dist/Katana-a-Go-Go.dmg
+scripts/build_installer.sh --notarize
+```
+
+You need a Developer ID certificate in your keychain, and the same Apple account in Xcode. **Neither ever goes in the repo.**
 
 ## Prerequisites
 
@@ -53,4 +80,4 @@ We learned the facts from these projects and wrote our own code.
 
 [MIT](LICENSE). Use it, change it and share it, only keep the copyright notice.
 
-This is not a product of BOSS or Roland, and they have nothing to do with it. BOSS, KATANA and the names of the effects belong to their owners.
+BOSS, KATANA and the names of the effects belong to their owners.
