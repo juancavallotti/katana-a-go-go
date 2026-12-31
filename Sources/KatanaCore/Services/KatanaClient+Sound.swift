@@ -20,6 +20,19 @@ extension KatanaClient {
         return ret
     }
 
+    /// Asks again for the things people touch on the amp itself, the answers come through `messages`.
+    ///
+    /// The switches and knobs are only for when we are looking. If we are the ones moving the knobs, an answer that
+    /// was already on its way would move them back.
+    public func lookAgain() async throws {
+        _ = try await read(AmpMemoryMap.currentMemory, length: 1)
+
+        guard isLookOnly else { return }
+        for block in [SoundBlock.amp, .switches] {
+            _ = try await read(block.address(), length: block.length)
+        }
+    }
+
     /// Changes what we are hearing. It's gone when another preset is loaded, the saved ones are not touched.
     public func set(_ parameter: SoundParameter, to value: Int) {
         queueChange(parameter.encode(value), to: parameter.address)

@@ -52,6 +52,7 @@ struct AmpView: View {
             Button("Next", systemImage: "chevron.right") { presets.send(.nextTapped) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
         }
+        .disabled(presets.isLookOnly)
         .labelStyle(.iconOnly)
         .controlSize(.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -95,7 +96,7 @@ struct AmpView: View {
             }
             .fixedSize()
         }
-        .disabled(sound.sound == nil || sound.isReading)
+        .disabled(sound.sound == nil || sound.isReading || sound.isLookOnly)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .texture(Artwork.ampPanel)
@@ -166,6 +167,6 @@ struct AmpView: View {
     }
 
     private var status: String {
-        presets.problem ?? (sound.isEdited ? "Edited, not saved" : " ")
+        presets.problem ?? (sound.isEdited ? "Changed, not saved" : " ")
     }
 }

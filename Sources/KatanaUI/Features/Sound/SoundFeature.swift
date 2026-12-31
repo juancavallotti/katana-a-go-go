@@ -14,6 +14,7 @@ struct SoundFeature {
         var original: Sound?
         var isReading = false
         var problem: String?
+        var isLookOnly = false
 
         var isEdited: Bool { sound != original }
     }
@@ -53,12 +54,12 @@ struct SoundFeature {
 
             case let .readFailed(problem):
                 //the knobs would be lying, better not to show them.
-                state = State(problem: problem)
+                state = State(problem: problem, isLookOnly: state.isLookOnly)
                 return .none
 
             case let .changed(parameter, value):
                 //during a read we don't know what the value was, so nothing moves until it's done.
-                guard !state.isReading, let current = state.sound?[parameter] else { return .none }
+                guard !state.isLookOnly, !state.isReading, let current = state.sound?[parameter] else { return .none }
 
                 let value = parameter.clamp(value)
                 guard value != current else { return .none }

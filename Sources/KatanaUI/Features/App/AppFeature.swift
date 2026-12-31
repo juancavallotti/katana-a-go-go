@@ -19,6 +19,11 @@ struct AppFeature {
         var presets = PresetsFeature.State()
         var sound = SoundFeature.State()
 
+        //a real amp starts locked, somebody has to say that it's fine to change things on it.
+        @Shared(.appStorage("controlsUnlocked")) var isUnlocked = false
+
+        var isLookOnly: Bool { source == .hardware && !isUnlocked }
+
         var isConnected: Bool {
             if case .connected = connection { true } else { false }
         }
@@ -27,6 +32,8 @@ struct AppFeature {
     enum Action: Equatable {
         case connectTapped(AmpClient.Source)
         case disconnectTapped
+        case unlockTapped
+        case lockTapped
         case connected(ampName: String)
         case connectionFailed(String)
         case received(RolandMessage)
@@ -35,7 +42,7 @@ struct AppFeature {
         case sound(SoundFeature.Action)
     }
 
-    private enum CancelID { case connection }
+    private enum CancelID { case connection, looking }
 
     @Dependency(\.ampClient) var ampClient
     @Dependency(\.continuousClock) var clock
@@ -55,8 +62,8 @@ struct AppFeature {
                 return .merge(
                     .send(.presets(.ampLeft)),
                     .send(.sound(.ampLeft)),
-                    .run { send in
-                        let name = try await ampClient.connect(source)
+                    .run { [lookOnly = state.isLookOnly] send in
+                        let name = try await ampClient.connect(source, lookOnly)
                         await send(.connected(ampName: name))
 
                         for await message in await ampClient.messages() {
@@ -69,11 +76,27 @@ struct AppFeature {
                     .cancellable(id: CancelID.connection, cancelInFlight: true)
                 )
 
+            case .unlockTapped:
+                state.$isUnlocked.withLock { $0 = true }
+                state.presets.isLookOnly = false
+                state.sound.isLookOnly = false
+                return .run { _ in
+                    try await ampClient.unlock()
+                } catch: { error, send in
+                    await send(.connectionFailed(error.localizedDescription))
+                }
+
+            case .lockTapped:
+                state.$isUnlocked.withLock { $0 = false }
+                //a new connection is the simplest way to be sure.
+                return state.source.map { .send(.connectTapped($0)) } ?? .none
+
             case .disconnectTapped:
                 state.source = nil
                 state.connection = .disconnected(reason: nil)
                 return .merge(
                     .cancel(id: CancelID.connection),
+                    .cancel(id: CancelID.looking),
                     .send(.presets(.ampLeft)),
                     .send(.sound(.ampLeft)),
                     .run { _ in await ampClient.disconnect() }
@@ -82,11 +105,13 @@ struct AppFeature {
             case let .connected(ampName):
                 state.connection = .connected(ampName: ampName)
                 //the sound tells us if it's guitar or bass, the presets have to wait for that.
-                return .send(.sound(.read))
+                state.presets.isLookOnly = state.isLookOnly
+                state.sound.isLookOnly = state.isLookOnly
+                return .merge(.send(.sound(.read)), keepLooking())
 
             case let .connectionFailed(reason):
                 state.connection = .disconnected(reason: reason)
-                return waitForTheAmp(state)
+                return .merge(.cancel(id: CancelID.looking), waitForTheAmp(state))
 
             case let .received(message):
                 guard case let .data(address, bytes) = message else { return .none }
@@ -105,7 +130,7 @@ struct AppFeature {
 
             case .ampLeft:
                 state.connection = .disconnected(reason: "The amp got disconnected.")
-                return .merge(.send(.presets(.ampLeft)), .send(.sound(.ampLeft)), waitForTheAmp(state))
+                return .merge(.send(.presets(.ampLeft)), .send(.sound(.ampLeft)), .cancel(id: CancelID.looking), waitForTheAmp(state))
 
             case .presets(.loadFinished), .presets(.loadFailed):
                 return .send(.sound(.read))
@@ -118,6 +143,17 @@ struct AppFeature {
                 return .none
             }
         }
+    }
+
+    private func keepLooking() -> Effect<Action> {
+        .run { _ in
+            while true {
+                try await clock.sleep(for: .seconds(1))
+                //sometimes the amp is busy and doesn't answer, we'll see next time.
+                try? await ampClient.lookAgain()
+            }
+        }
+        .cancellable(id: CancelID.looking, cancelInFlight: true)
     }
 
     /// Changing between guitar and bass means turning the amp off and on, so it's going to leave often. We keep an

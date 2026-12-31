@@ -16,10 +16,10 @@ MIDIPort.all().forEach { print("  \($0.name)") }
 
 do {
     let transport: any AmpTransport = isSimulated ? SimulatedAmp() : try CoreMIDITransport.firstKatana()
-    let client = KatanaClient(transport: transport)
+    let client = KatanaClient(transport: transport, lookOnly: !sayHello)
 
     print("\nConnecting to \(client.ampName)...")
-    try await client.connect(sayingHello: sayHello)
+    try await client.connect()
 
     //the raw bytes too, the first time we want to see everything.
     let memory = try await client.read(AmpMemoryMap.currentMemory, length: 1)

@@ -25,6 +25,7 @@ struct PresetsFeature {
         var loading: PresetSlot?
         var showsOnlyFavorites = false
         var problem: String?
+        var isLookOnly = false
 
         //favorites live in the app, the amp has no idea about them.
         @Shared(.favoritePresets) var favorites: Set<Int> = []
@@ -125,6 +126,8 @@ struct PresetsFeature {
     }
 
     private func load(_ slot: PresetSlot, _ state: inout State) -> Effect<Action> {
+
+        guard !state.isLookOnly else { return .none }
 
         state.loading = slot
         state.problem = nil

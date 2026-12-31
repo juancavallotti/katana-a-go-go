@@ -21,6 +21,8 @@ struct PedalboardView: View {
                             width: pedalWidth(in: geometry.size),
                             onChange: { store.send(.changed($0, $1)) }
                         )
+                        //not on the scroll view, looking at all the pedals is always fine.
+                        .disabled(store.sound == nil || store.isReading || store.isLookOnly)
                     }
                 }
                 .padding(Self.spacing)
@@ -28,7 +30,6 @@ struct PedalboardView: View {
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
-        .disabled(store.sound == nil || store.isReading)
         .texture(Artwork.pedalboard)
     }
 

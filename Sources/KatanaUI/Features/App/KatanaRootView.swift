@@ -45,6 +45,33 @@ public struct KatanaRootView: View {
                 presets: store.scope(state: \.presets, action: \.presets),
                 sound: store.scope(state: \.sound, action: \.sound)
             )
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if store.isLookOnly { LookOnlyBar { store.send(.unlockTapped) } }
+            }
+        }
+    }
+}
+
+private struct LookOnlyBar: View {
+
+    let unlock: () -> Void
+
+    @State private var isAsking = false
+
+    var body: some View {
+        HStack {
+            Label("Look only. The app follows the amp but doesn't change anything on it.", systemImage: "lock.fill")
+            Spacer()
+            Button("Unlock controls") { isAsking = true }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .confirmationDialog("Did you back up your presets in Boss Tone Studio?", isPresented: $isAsking) {
+            Button("Yes, unlock") { unlock() }
+            Button("Not yet", role: .cancel) {}
+        } message: {
+            Text("Switching presets and turning knobs doesn't write to your saved presets, but this protocol is not official, so it's better to have a copy.")
         }
     }
 }
@@ -60,6 +87,9 @@ private struct ConnectionMenu: ToolbarContent {
                 Button("Use the simulated guitar amp") { store.send(.connectTapped(.simulated(.guitar))) }
                 Button("Use the simulated bass amp") { store.send(.connectTapped(.simulated(.bass))) }
                 Divider()
+                if store.source == .hardware, store.isUnlocked {
+                    Button("Lock the controls") { store.send(.lockTapped) }
+                }
                 Button("Disconnect") { store.send(.disconnectTapped) }
                     .disabled(!store.isConnected)
             } label: {
