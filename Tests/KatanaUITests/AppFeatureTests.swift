@@ -47,6 +47,39 @@ struct AppFeatureTests {
         #expect(store.state.connection == .disconnected(reason: nil))
     }
 
+    /// Between the tap and the new sound the knobs are about the old one, moving them would be a surprise.
+    @Test func theKnobsWaitForTheNewPreset() async {
+
+        let (loaded, finishLoading) = AsyncStream<Void>.makeStream()
+        var state = AppFeature.State(connection: .connected(ampName: "Katana"), source: .simulated(.guitar))
+        state.presets.mode = .guitar
+        state.presets.current = PresetSlot.all[0]
+        state.sound.sound = Sound()
+        state.sound.original = Sound()
+
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            //setParameter is not faked, so the test fails if a knob gets through.
+            $0.ampClient.loadPreset = { _ in for await _ in loaded { return } }
+            $0.ampClient.activeSound = { Sound() }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.presets(.presetTapped(PresetSlot.all[1])))
+        await store.receive(.sound(.presetIsChanging))
+        #expect(store.state.sound.isReading)
+
+        await store.send(.sound(.changed(AmpPanel.gain, 60)))
+        #expect(store.state.sound.sound?[AmpPanel.gain] == 0)
+
+        finishLoading.yield()
+        await store.receive(\.sound.soundRead)
+        #expect(!store.state.sound.isReading)
+
+        //tapping the one that's playing goes nowhere, so there's nothing to wait for.
+        await store.send(.presets(.presetTapped(PresetSlot.all[1])))
+        #expect(!store.state.sound.isReading)
+    }
+
     /// Star a sound with another chain, leave, come back, and it should be like we left it.
     @Test func theStarKeepsTheChain() async {
 

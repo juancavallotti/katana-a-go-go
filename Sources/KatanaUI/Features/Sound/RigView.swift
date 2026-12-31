@@ -30,3 +30,12 @@ struct RigView: View {
         }
     }
 }
+
+extension View {
+
+    /// For what's still showing the sound from before, while the new one is on its way.
+    func waiting(_ isWaiting: Bool) -> some View {
+        opacity(isWaiting ? 0.35 : 1)
+            .animation(.easeOut(duration: 0.2), value: isWaiting)
+    }
+}
