@@ -6,6 +6,7 @@ A native Mac app to control the Boss Katana:GO, a bit more useful than whatever 
 Apps/macOS/           the Mac app, only a window around KatanaUI
 Sources/KatanaCore/   the amp's language, the client and a simulated amp
 Sources/KatanaMIDI/   the connection through Core MIDI, USB or Bluetooth
+Sources/KatanaAudio/  the sound of the amp over USB, for the tuner
 Sources/KatanaUI/     the screens and their logic, built with TCA. Works on macOS and iOS
 Sources/katana-probe/ command line check, reads the preset names and nothing else
 assets/graphics/      not in git, the big originals of the pictures in Artwork.xcassets

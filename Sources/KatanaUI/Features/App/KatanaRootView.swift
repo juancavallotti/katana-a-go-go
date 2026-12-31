@@ -21,8 +21,17 @@ public struct KatanaRootView: View {
                 .disabled(!store.isConnected)
         } detail: {
             detail
-                .toolbar { ConnectionMenu(store: store) }
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Tuner", systemImage: "tuningfork") { store.send(.tunerTapped) }
+                            .labelStyle(.titleAndIcon)
+                            .keyboardShortcut("t")
+                            .disabled(!store.isConnected)
+                    }
+                    ConnectionMenu(store: store)
+                }
         }
+        .sheet(item: $store.scope(state: \.tuner, action: \.tuner)) { TunerView(store: $0) }
         .task { store.send(.connectTapped(firstSource)) }
     }
 
