@@ -18,6 +18,7 @@ struct AppFeature {
         var source: AmpClient.Source?
         var presets = PresetsFeature.State()
         var sound = SoundFeature.State()
+        var monitor = MonitorFeature.State()
         //nil when it's closed.
         @Presents var tuner: TunerFeature.State?
 
@@ -42,6 +43,7 @@ struct AppFeature {
         case ampLeft
         case presets(PresetsFeature.Action)
         case sound(SoundFeature.Action)
+        case monitor(MonitorFeature.Action)
         case tunerTapped
         case tuner(PresentationAction<TunerFeature.Action>)
     }
@@ -57,6 +59,9 @@ struct AppFeature {
         }
         Scope(state: \.sound, action: \.sound) {
             SoundFeature()
+        }
+        Scope(state: \.monitor, action: \.monitor) {
+            MonitorFeature()
         }
         Reduce { state, action in
             switch action {
@@ -114,6 +119,7 @@ struct AppFeature {
 
             case .disconnectTapped:
                 state.tuner = nil
+                state.monitor.isOn = false
                 state.source = nil
                 state.connection = .disconnected(reason: nil)
                 return .merge(
@@ -122,6 +128,7 @@ struct AppFeature {
                     .cancel(id: CancelID.tunerMode),
                     .send(.presets(.ampLeft)),
                     .send(.sound(.ampLeft)),
+                    .cancel(id: MonitorFeature.CancelID.listening),
                     .run { _ in await ampClient.disconnect() }
                 )
 
@@ -158,8 +165,10 @@ struct AppFeature {
 
             case .ampLeft:
                 state.tuner = nil
+                //when it comes back it's up to the person, the speakers shouldn't start by themselves.
+                state.monitor.isOn = false
                 state.connection = .disconnected(reason: "The amp got disconnected.")
-                return .merge(.send(.presets(.ampLeft)), .send(.sound(.ampLeft)), .cancel(id: CancelID.looking), .cancel(id: CancelID.tunerMode), waitForTheAmp(state))
+                return .merge(.cancel(id: MonitorFeature.CancelID.listening), .send(.presets(.ampLeft)), .send(.sound(.ampLeft)), .cancel(id: CancelID.looking), .cancel(id: CancelID.tunerMode), waitForTheAmp(state))
 
             case .presets(.loadFinished), .presets(.loadFailed):
                 return .send(.sound(.read))
@@ -184,7 +193,7 @@ struct AppFeature {
                 state.sound.original = sound
                 return .none
 
-            case .presets, .sound, .tuner:
+            case .presets, .sound, .monitor, .tuner:
                 return .none
             }
         }

@@ -31,6 +31,7 @@ let package = Package(
         .executableTarget(name: "katana-probe", dependencies: ["KatanaCore", "KatanaMIDI"]),
         .testTarget(name: "KatanaCoreTests", dependencies: ["KatanaCore"]),
         .testTarget(name: "KatanaMIDITests", dependencies: ["KatanaMIDI"]),
+        .testTarget(name: "KatanaAudioTests", dependencies: ["KatanaAudio"]),
         .testTarget(name: "KatanaUITests", dependencies: ["KatanaUI"]),
     ]
 )
