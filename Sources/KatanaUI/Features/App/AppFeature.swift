@@ -129,6 +129,11 @@ struct AppFeature {
             case let .received(message):
                 guard case let .data(address, bytes) = message else { return .none }
 
+                if address == AmpMemoryMap.tunerReading {
+                    //the last ones can arrive after we close the tuner.
+                    return state.tuner == nil ? .none : .send(.tuner(.presented(.ampHeard(Note(ampReading: bytes)))))
+                }
+
                 guard address == AmpMemoryMap.currentMemory, let index = bytes.first else {
                     return .send(.sound(.ampChanged(address, bytes)))
                 }

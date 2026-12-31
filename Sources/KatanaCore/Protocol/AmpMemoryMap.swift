@@ -10,8 +10,12 @@ public enum AmpMemoryMap {
     /// 1 while an editor is connected, 0 when it leaves.
     public static let editorMode = AmpAddress(0x7F, 0x00, 0x00, 0x01)
 
-    /// 1 puts the amp in tuner mode, 0 takes it out. It can only be written, the amp doesn't answer if we ask.
+    /// 1 puts the amp in tuner mode, 0 takes it out. The amp repeats it back when it works. While a phone is
+    /// connected to the amp it seems to ignore us.
     public static let tunerMode = AmpAddress(0x7F, 0x00, 0x00, 0x02)
+
+    /// What the tuner of the amp hears. It can't be read, the amp sends it on its own while it's in tuner mode.
+    public static let tunerReading = AmpAddress(0x7F, 0x00, 0x03, 0x00)
 
     /// The sound we are hearing right now. Changes here are gone as soon as another memory is loaded.
     public static let activeSound = AmpAddress(0x20, 0x00, 0x00, 0x00)
