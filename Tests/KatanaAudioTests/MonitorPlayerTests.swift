@@ -73,6 +73,32 @@ struct MonitorPlayerTests {
         #expect(output.allSatisfy { $0 <= 0.951 && $0 > 0.9 })
     }
 
+    /// We boost a low E a lot, let the limiter settle, and what comes out has to be the same wave but smaller.
+    @Test func aLowNoteKeepsItsShape() {
+
+        let sound = MonitorPlayer.sound(gain: OSAllocatedUnfairLock(initialState: 16), skippingInputs: 0, outputs: 1)
+        let input = buffers([0]), output = buffers([0])
+        defer { free(input); free(output) }
+
+        let sent = input[0].mData!.assumingMemoryBound(to: Float.self)
+        let heard = output[0].mData!.assumingMemoryBound(to: Float.self)
+        var now = AudioTimeStamp(), pairs: [(sent: Float, heard: Float)] = []
+
+        for block in 0..<750 { //a second
+            for frame in 0..<Self.frames {
+                let value = 0.3 * sin(2 * Float.pi * 40 * Float((block * Self.frames + frame) % 48_000) / 48_000)
+                sent[frame * 2] = value
+                sent[frame * 2 + 1] = value
+            }
+            sound(&now, input.unsafePointer, &now, output.unsafeMutablePointer, &now)
+            if block > 375 { pairs += (0..<Self.frames).map { (sent[$0 * 2], heard[$0 * 2]) } }
+        }
+
+        let loudest = pairs.map(\.heard).max()!
+        #expect(loudest > 0.9 && loudest <= 0.951)
+        #expect(pairs.allSatisfy { abs($0.heard - $0.sent * loudest / 0.3) < 0.005 })
+    }
+
     @Test func playsLikeTheAmpSendsItAndUpToSixteenTimesLouder() {
         let monitor = AmpMonitor()
         #expect(abs(monitor.target.withLock { $0 } - 1) < 0.001)

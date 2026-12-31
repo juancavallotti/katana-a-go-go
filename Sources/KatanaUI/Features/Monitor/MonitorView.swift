@@ -9,12 +9,14 @@ struct MonitorControl: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button("Speakers", systemImage: store.isOn ? "speaker.wave.2.fill" : "speaker.slash") {
-                if !store.isOn, let source { store.send(.turnedOn(source)) } else { store.send(.turnedOff) }
-            }
+            Toggle("Speakers", systemImage: store.isOn ? "speaker.wave.2.fill" : "speaker.slash", isOn: Binding(
+                get: { store.isOn },
+                set: { isOn in
+                    if isOn, let source { store.send(.turnedOn(source)) } else { store.send(.turnedOff) }
+                }
+            ))
+            .toggleStyle(.button)
             .labelStyle(.titleAndIcon)
-            .foregroundStyle(store.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-            .accessibilityAddTraits(store.isOn ? .isSelected : [])
             .help(help)
 
             if store.isOn {
@@ -22,6 +24,7 @@ struct MonitorControl: View {
                     Text("Volume of the speakers")
                 }
                 .labelsHidden()
+                .tint(.primary)
                 .controlSize(.small)
                 .frame(width: 110)
                 .padding(.trailing, 8)
