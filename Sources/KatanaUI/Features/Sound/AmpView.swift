@@ -17,7 +17,10 @@ struct AmpView: View {
                 .frame(width: 260)
                 .shadow(color: .black.opacity(0.6), radius: 4, y: 4)
                 .accessibilityHidden(true)
-            display
+            HStack(spacing: 12) {
+                display
+                CabinetView(store: sound)
+            }
             panel
         }
         .padding(.horizontal, 32)
@@ -59,6 +62,17 @@ struct AmpView: View {
         .texture(Artwork.ampGrille)
         .clipShape(.rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.12)) }
+        .overlay(alignment: .topLeading) { logo }
+    }
+
+    private var logo: some View {
+        Artwork.logo
+            .resizable()
+            .scaledToFit()
+            .frame(width: 190)
+            .shadow(color: .black, radius: 2, y: 2)
+            .padding(12)
+            .accessibilityLabel("Katana a go²")
     }
 
     private var panel: some View {

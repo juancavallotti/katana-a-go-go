@@ -10,6 +10,8 @@ enum Artwork {
     static let ampHandle = image("amp-handle")
     /// This is the top left one, the others are the same picture flipped.
     static let ampCorner = image("amp-corner")
+    static let logo = image("logo")
+    static let cabinet = image("cab-mic")
     static let ampJack = image("amp-jack")
     static let ampSwitchOff = image("amp-switch-off")
     static let ampSwitchOn = image("amp-switch-on")

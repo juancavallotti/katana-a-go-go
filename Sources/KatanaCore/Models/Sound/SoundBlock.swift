@@ -2,6 +2,7 @@
 public enum SoundBlock: CaseIterable, Sendable {
 
     case name
+    case routing
     case amp
     case switches
     case booster
@@ -18,6 +19,7 @@ public enum SoundBlock: CaseIterable, Sendable {
     var offset: AmpAddress {
         switch self {
         case .name: AmpAddress(0, 0x00, 0x00, 0)
+        case .routing: AmpAddress(0, 0x00, 0x10, 0)
         case .amp: AmpAddress(0, 0x00, 0x20, 0)
         case .switches: AmpAddress(0, 0x00, 0x30, 0)
         case .booster: AmpAddress(0, 0x00, 0x40, 0)
@@ -35,6 +37,7 @@ public enum SoundBlock: CaseIterable, Sendable {
     public var length: Int {
         switch self {
         case .name: AmpMemoryMap.nameHeaderLength + AmpMemoryMap.nameLength
+        case .routing: 3
         case .amp: 14
         case .switches: 7
         case .booster: 8

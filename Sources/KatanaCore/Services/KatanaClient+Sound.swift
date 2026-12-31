@@ -28,7 +28,7 @@ extension KatanaClient {
         _ = try await read(AmpMemoryMap.currentMemory, length: 1)
 
         guard isLookOnly else { return }
-        for block in [SoundBlock.amp, .switches] {
+        for block in [SoundBlock.routing, .amp, .switches] {
             _ = try await read(block.address(), length: block.length)
         }
     }

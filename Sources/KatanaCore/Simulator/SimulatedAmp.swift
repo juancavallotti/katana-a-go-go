@@ -128,6 +128,14 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
         sound[AmpPanel.type] = ampTypes[index % ampTypes.count].value
         sound[AmpPanel.variation] = index % 2
 
+        switch mode {
+        case .guitar:
+            sound[SignalChain.chain] = index % 7
+            sound[SignalChain.cabinet] = index % 4
+        case .bass:
+            sound[SignalChain.chain] = 7 + index % 2
+        }
+
         for (offset, pedal) in Pedal.board(for: mode).enumerated() {
             sound[pedal.switchParameter] = (index + offset) % 3 == 0 ? 1 : 0
             let types = pedal.types(for: mode)
