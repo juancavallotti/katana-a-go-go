@@ -16,7 +16,7 @@ struct Fader: View {
     private static let capRatio: CGFloat = 2.5
 
     private var capHeight: CGFloat { size / Self.capRatio }
-    private var travel: CGFloat { size * 2.6 }
+    private var travel: CGFloat { size * 3.6 }
     private var span: Int { max(parameter.range.upperBound - parameter.range.lowerBound, 1) }
     private var share: Double { Double(parameter.clamp(value) - parameter.range.lowerBound) / Double(span) }
 
