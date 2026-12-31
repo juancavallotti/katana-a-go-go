@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Builds dist/Katana.dmg, the installer people download.
+# Builds the installer people download.
 #
 #   scripts/build_installer.sh                                  signed, not notarized. Only good to try it.
 #   NOTARY_PROFILE=<profile> scripts/build_installer.sh         signed and notarized, this is the one we share.
@@ -13,10 +13,12 @@ cd "$(dirname "$0")/.."
 SIGN_IDENTITY="${SIGN_IDENTITY:-Developer ID Application}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 
+#the name lives with the app, so we only change it there.
+NAME="$(sed -n 's/^ *PRODUCT_NAME: *//p' Apps/macOS/project.yml)"
 BUILD=.build/installer
-APP="$BUILD/stage/Katana.app"
+APP="$BUILD/stage/$NAME.app"
 #an installer that isn't notarized never lands in dist, so we can't share it by accident.
-DMG="$BUILD/Katana.dmg"
+DMG="$BUILD/$NAME.dmg"
 
 rm -rf "$BUILD/stage" "$DMG"
 mkdir -p "$BUILD/stage"
@@ -27,13 +29,13 @@ echo "Building the app for Apple silicon and Intel..."
 xcodebuild -quiet -project Apps/macOS/Katana.xcodeproj -scheme Katana -configuration Release \
     -destination 'generic/platform=macOS' -derivedDataPath "$BUILD/xcode" -skipMacroValidation \
     ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
-ditto "$BUILD/xcode/Build/Products/Release/Katana.app" "$APP"
+ditto "$BUILD/xcode/Build/Products/Release/$NAME.app" "$APP"
 
 echo "Adding the licenses..."
 #ours and the ones of the packages, they all ask to travel with the app.
 LICENSES="$APP/Contents/Resources/Licenses"
 mkdir -p "$LICENSES"
-cp LICENSE "$LICENSES/Katana a Go Go.txt"
+cp LICENSE "$LICENSES/$NAME.txt"
 for package in "$BUILD"/xcode/SourcePackages/checkouts/*/; do
     cp "$package"LICENSE* "$LICENSES/$(basename "$package").txt"
 done
@@ -49,7 +51,7 @@ codesign --verify --deep --strict "$APP"
 
 echo "Packing the installer..."
 ln -s /Applications "$BUILD/stage/Applications"
-hdiutil create -quiet -volname "Katana a Go Go" -srcfolder "$BUILD/stage" -format UDZO "$DMG"
+hdiutil create -quiet -volname "$NAME" -srcfolder "$BUILD/stage" -format UDZO "$DMG"
 codesign --timestamp --sign "$SIGN_IDENTITY" "$DMG"
 
 if [ -z "$NOTARY_PROFILE" ]; then
@@ -64,5 +66,5 @@ xcrun stapler staple "$DMG"
 spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 
 mkdir -p dist
-cp "$DMG" dist/Katana.dmg
-echo "Done, the installer is in dist/Katana.dmg"
+cp "$DMG" "dist/$NAME.dmg"
+echo "Done, the installer is in dist/$NAME.dmg"

@@ -1,11 +1,11 @@
 # katana-a-go-go
 
-A native Mac app to control the Boss Katana:GO, a bit more useful than whatever comes out of the box.
+KatanaGo2, a native Mac app to control the Boss Katana:GO, a bit more useful than whatever comes out of the box.
 
 ## Installation
 
-1. Download the installer: [Katana.dmg](dist/Katana.dmg)
-2. Open it and drag Katana to Applications.
+1. Download the installer: [KatanaGo2.dmg](dist/KatanaGo2.dmg)
+2. Open it and drag KatanaGo2 to Applications.
 3. Plug the amp with a USB-C cable, and open the app.
 
 It needs macOS 14 or newer, and works on Apple silicon and Intel. The first time you open the tuner, macOS asks for the microphone: that's how the app hears the amp, nothing is recorded.
@@ -49,7 +49,7 @@ scripts/build_installer.sh
 # only once, saves your Apple login in the keychain with the name you give it
 xcrun notarytool store-credentials katana
 
-# signed and notarized, leaves the one we share in dist/Katana.dmg
+# signed and notarized, leaves the one we share in dist/KatanaGo2.dmg
 NOTARY_PROFILE=katana scripts/build_installer.sh
 ```
 
