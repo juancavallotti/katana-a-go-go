@@ -37,6 +37,8 @@ struct AmpClient: Sendable {
     var play: @Sendable (Sound) async throws -> Void
     /// Changes the sound that's playing, the saved presets are not touched.
     var setParameter: @Sendable (SoundParameter, _ value: Int) async throws -> Void
+    /// Puts the amp itself in tuner mode, or takes it out.
+    var setTunerMode: @Sendable (Bool) async throws -> Void
 }
 
 extension AmpClient: DependencyKey {
@@ -55,7 +57,8 @@ extension AmpClient: DependencyKey {
             loadPreset: { try await session.current().load($0) },
             activeSound: { try await session.current().activeSound() },
             play: { try await session.current().play($0) },
-            setParameter: { try await session.current().set($0, to: $1) }
+            setParameter: { try await session.current().set($0, to: $1) },
+            setTunerMode: { try await session.current().setTunerMode($0) }
         )
     }
 }

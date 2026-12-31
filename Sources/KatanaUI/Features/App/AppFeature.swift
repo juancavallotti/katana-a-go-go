@@ -96,8 +96,12 @@ struct AppFeature {
                 return state.source.map { .send(.connectTapped($0)) } ?? .none
 
             case .tunerTapped:
-                state.tuner = state.source.map { TunerFeature.State(source: $0) }
-                return .none
+                guard state.isConnected, state.tuner == nil, let source = state.source else { return .none }
+                state.tuner = TunerFeature.State(source: source)
+                return setTunerMode(true, state)
+
+            case .tuner(.dismiss):
+                return setTunerMode(false, state)
 
             case .disconnectTapped:
                 state.tuner = nil
@@ -172,6 +176,13 @@ struct AppFeature {
         .ifLet(\.$tuner, action: \.tuner) {
             TunerFeature()
         }
+    }
+
+    /// Our tuner works from the sound, so if the amp doesn't want to change modes we can tune anyway.
+    private func setTunerMode(_ isOn: Bool, _ state: State) -> Effect<Action> {
+
+        guard !state.isLookOnly else { return .none }
+        return .run { _ in try? await ampClient.setTunerMode(isOn) }
     }
 
     private func keepLooking() -> Effect<Action> {
