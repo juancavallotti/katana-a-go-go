@@ -15,6 +15,10 @@ struct SoundFeature {
         var isReading = false
         var problem: String?
         var isLookOnly = false
+        /// What we just changed. Until the amp has it, what it tells us about these is old news.
+        var moving: Set<SoundParameter> = []
+        /// The amp ended up with something else than what we asked for.
+        var isChangeLost = false
         /// The one we are looking at up close.
         var openPedal: Pedal?
 
@@ -27,15 +31,18 @@ struct SoundFeature {
         case soundRead(Sound)
         case readFailed(String)
         case changed(SoundParameter, Int)
+        case settled(SoundParameter, ampHas: Int?)
+        case lostChangeRead
         case ampChanged(AmpAddress, [UInt8])
         case pedalOpened(Pedal)
         case pedalClosed
         case ampLeft
     }
 
-    private enum CancelID { case read }
+    private enum CancelID: Hashable { case read, lostChange, settling(SoundParameter) }
 
     @Dependency(\.ampClient) var ampClient
+    @Dependency(\.continuousClock) var clock
 
     var body: some ReducerOf<Self> {
         Reduce { state, action in
@@ -44,18 +51,21 @@ struct SoundFeature {
                 //what we show is about to be old. The knobs wait from here until the new sound is read.
                 state.isReading = true
                 state.problem = nil
-                return .cancel(id: CancelID.read)
+                return .merge(.cancel(id: CancelID.read), forgetChanges(&state))
 
             case .read:
                 state.isReading = true
                 state.problem = nil
-                return .run { send in
-                    await send(.soundRead(try await ampClient.activeSound()))
-                } catch: { error, send in
-                    await send(.readFailed(error.localizedDescription))
-                }
-                //this comes after changing presets, so an older read is about a sound that's gone.
-                .cancellable(id: CancelID.read, cancelInFlight: true)
+                return .merge(
+                    forgetChanges(&state),
+                    .run { send in
+                        await send(.soundRead(try await ampClient.activeSound()))
+                    } catch: { error, send in
+                        await send(.readFailed(error.localizedDescription))
+                    }
+                    //this comes after changing presets, so an older read is about a sound that's gone.
+                    .cancellable(id: CancelID.read, cancelInFlight: true)
+                )
 
             case let .soundRead(sound):
                 state.sound = sound
@@ -76,16 +86,51 @@ struct SoundFeature {
                 guard value != current else { return .none }
 
                 state.sound?[parameter] = value
-                return .run { _ in
-                    try await ampClient.setParameter(parameter, value)
-                } catch: { _, _ in
-                    //the amp left, and the connection is the one telling that story.
+                state.moving.insert(parameter)
+                state.isChangeLost = false
+                return .merge(
+                    .run { _ in
+                        try await ampClient.setParameter(parameter, value)
+                    } catch: { _, _ in
+                        //the amp left, and the connection is the one telling that story.
+                    },
+                    //every move starts the wait again, so this only gets to ask when the knob is still.
+                    .run { send in
+                        try await clock.sleep(for: .seconds(1))
+                        await send(.settled(parameter, ampHas: try await ampClient.value(parameter)))
+                    } catch: { _, send in
+                        await send(.settled(parameter, ampHas: nil))
+                    }
+                    .cancellable(id: CancelID.settling(parameter), cancelInFlight: true)
+                )
+
+            case let .settled(parameter, ampHas: value):
+                state.moving.remove(parameter)
+                guard let value, value != state.sound?[parameter] else { return .none }
+
+                //we don't insist. Maybe the amp ignored us, but maybe another app changed it after us and that one wins.
+                state.sound?[parameter] = value
+                state.isChangeLost = true
+                return .run { send in
+                    try await clock.sleep(for: .seconds(6))
+                    await send(.lostChangeRead)
                 }
+                .cancellable(id: CancelID.lostChange, cancelInFlight: true)
+
+            case .lostChangeRead:
+                state.isChangeLost = false
+                return .none
 
             case let .ampChanged(address, bytes):
-                //somebody moved a knob on the amp. While reading these are only the answers to our questions.
-                guard !state.isReading else { return .none }
-                state.sound?.apply(bytes, at: address)
+                //somebody moved a knob on the amp, or in another app. While reading these are only the answers to our questions.
+                guard !state.isReading, let current = state.sound else { return .none }
+
+                var sound = current
+                sound.apply(bytes, at: address)
+                for parameter in state.moving { sound[parameter] = current[parameter] }
+
+                //most of the time it's what we already have, and then there's nothing to draw again.
+                if sound != current { state.sound = sound }
                 return .none
 
             case let .pedalOpened(pedal):
@@ -97,9 +142,18 @@ struct SoundFeature {
                 return .none
 
             case .ampLeft:
+                let forgetting = forgetChanges(&state)
                 state = State()
-                return .cancel(id: CancelID.read)
+                return .merge(.cancel(id: CancelID.read), forgetting)
             }
         }
+    }
+
+    /// They were about a sound that's leaving.
+    private func forgetChanges(_ state: inout State) -> Effect<Action> {
+        let ids = state.moving.map(CancelID.settling)
+        state.moving = []
+        state.isChangeLost = false
+        return .merge(ids.map { .cancel(id: $0) } + [.cancel(id: CancelID.lostChange)])
     }
 }

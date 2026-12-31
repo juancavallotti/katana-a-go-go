@@ -48,6 +48,8 @@ public final class CoreMIDITransport: AmpTransport, @unchecked Sendable {
         //when the amp gets unplugged its endpoint is removed, we finish the stream so everybody finds out.
         let source = port.source
         try Self.check("open Core MIDI", MIDIClientCreateWithBlock("Katana a Go Go" as CFString, &client) { notification in
+            //the ones the phone knows from before are not removed when they leave, they only go offline.
+            if !MIDIPort.isAround(source) { continuation.finish() }
             guard notification.pointee.messageID == .msgObjectRemoved else { return }
             let removed = UnsafeRawPointer(notification).loadUnaligned(as: MIDIObjectAddRemoveNotification.self).child
             if removed == source { continuation.finish() }

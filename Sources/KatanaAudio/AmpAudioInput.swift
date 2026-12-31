@@ -16,7 +16,11 @@ public final class AmpAudioInput: NSObject, AVCaptureAudioDataOutputSampleBuffer
         public var errorDescription: String? {
             switch self {
             case .notAllowed:
+                #if os(iOS)
+                "I need permission to listen to the amp. You can give it in Settings, Apps, Katana a Go Go."
+                #else
                 "I need permission to listen to the amp. You can give it in System Settings, Privacy & Security, Microphone."
+                #endif
             case .notFound:
                 "I can't hear the amp. The tuner needs the USB cable, Bluetooth doesn't bring the sound."
             case .couldNotStart:
@@ -36,6 +40,9 @@ public final class AmpAudioInput: NSObject, AVCaptureAudioDataOutputSampleBuffer
     /// The pitch of what's being played, nil when it's quiet. It stops listening when nobody is reading this.
     public static func pitches() async throws -> AsyncStream<Double?> {
 
+        #if os(iOS)
+        return try await PhoneTuner.pitches()
+        #else
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw Failure.notAllowed }
 
         let devices = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
@@ -49,6 +56,7 @@ public final class AmpAudioInput: NSObject, AVCaptureAudioDataOutputSampleBuffer
         continuation.onTermination = { _ in input.stop() }
         input.start()
         return ret
+        #endif
     }
 
     private init(device: AVCaptureDevice, continuation: AsyncStream<Double?>.Continuation) throws {

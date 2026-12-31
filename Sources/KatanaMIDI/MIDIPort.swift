@@ -14,7 +14,8 @@ public struct MIDIPort: Equatable, Sendable {
 
         let destinations = (0..<MIDIGetNumberOfDestinations()).map(MIDIGetDestination)
 
-        return (0..<MIDIGetNumberOfSources()).map(MIDIGetSource).compactMap { source in
+        //a Bluetooth device that we paired before stays on the list while it's away.
+        return (0..<MIDIGetNumberOfSources()).map(MIDIGetSource).filter { !isOffline($0) }.compactMap { source in
             //the names don't match on the real amp, one is "KATANA:GO MIDI OUT" and the other "KATANA:GO MIDI IN".
             //what they have in common is the entity they belong to.
             if let entity = entity(of: source) {
@@ -50,8 +51,26 @@ public struct MIDIPort: Equatable, Sendable {
         return ret
     }
 
+    static func isAround(_ source: MIDIEndpointRef) -> Bool {
+        !isOffline(source) && (0..<MIDIGetNumberOfSources()).contains { MIDIGetSource($0) == source }
+    }
+
+    private static func isOffline(_ object: MIDIObjectRef) -> Bool {
+        var ret = Int32(0)
+        return MIDIObjectGetIntegerProperty(object, kMIDIPropertyOffline, &ret) == noErr && ret != 0
+    }
+
     private static func name(of entity: MIDIEntityRef) -> String {
-        string(entity, kMIDIPropertyName)
+        var device = MIDIDeviceRef()
+        guard MIDIEntityGetDevice(entity, &device) == noErr else { return string(entity, kMIDIPropertyName) }
+        return fullName(entity: string(entity, kMIDIPropertyName), device: string(device, kMIDIPropertyName))
+    }
+
+    /// Over USB the entity already says "KATANA:GO", but over Bluetooth it can be only "Bluetooth" and then the
+    /// device is the one with the name.
+    static func fullName(entity: String, device: String) -> String {
+        guard !device.isEmpty, !entity.localizedCaseInsensitiveContains(device) else { return entity }
+        return entity.isEmpty ? device : "\(device) \(entity)"
     }
 
     private static func displayName(of endpoint: MIDIEndpointRef) -> String {

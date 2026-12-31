@@ -177,7 +177,7 @@ struct PatchCable: View {
     }
 
     /// Where the cable comes out, measured on the picture.
-    private static let cableShare: CGFloat = 0.65
+    nonisolated static let cableShare: CGFloat = 0.65
 
     private var plug: some View {
         Artwork.cablePlug
@@ -188,7 +188,7 @@ struct PatchCable: View {
 }
 
 /// Three strokes on the same path: the cable, the shadow and the light on top.
-private struct Cable: View {
+struct Cable: View {
 
     let color: Color
     let path: Path
@@ -209,7 +209,7 @@ private struct Cable: View {
 }
 
 /// What sticks out of a jack of the amp.
-private struct Plug: View {
+struct Plug: View {
 
     static let size = CGSize(width: 25, height: 49)
 

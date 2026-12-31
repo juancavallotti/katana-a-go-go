@@ -25,6 +25,8 @@ struct AgentTests {
         let sent = LockIsolated<[SoundParameter: Int]>([:])
         let ret = TestStore(initialState: state) { AppFeature() } withDependencies: {
             $0.ampClient.setParameter = { parameter, value in sent.withValue { $0[parameter] = value } }
+            $0.ampClient.value = { parameter in sent.value[parameter] ?? 0 }
+            $0.continuousClock = ImmediateClock()
         }
         ret.exhaustivity = .off
         return (ret, sent)

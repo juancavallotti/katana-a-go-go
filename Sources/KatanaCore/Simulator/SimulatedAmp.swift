@@ -31,6 +31,7 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
     private var memory: [Int: UInt8] = [:]
     private var readsToIgnore = 0
     private var received: [RolandMessage] = []
+    private var isIgnoringChanges = false
 
     private let mode: InstrumentMode
 
@@ -59,10 +60,43 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
 
     public func send(_ bytes: [UInt8]) throws {
 
-        guard let message = RolandMessage(bytes: bytes) else { return }
+        answers(to: bytes).forEach { continuation.yield($0.bytes) }
+    }
 
-        let replies = lock.withLock { handle(message) }
-        replies.forEach { continuation.yield($0.bytes) }
+    private func answers(to bytes: [UInt8]) -> [RolandMessage] {
+        guard let message = RolandMessage(bytes: bytes) else { return [] }
+        return lock.withLock { handle(message) }
+    }
+
+    /// Another way into the same amp, like Bluetooth while the cable is in. Each one only hears its own answers, the
+    /// real amp doesn't tell one app what the other one changed.
+    public func anotherConnection() -> any AmpTransport { OtherConnection(amp: self) }
+
+    private final class OtherConnection: AmpTransport {
+
+        let name = "Simulated Katana"
+        let incoming: AsyncStream<[UInt8]>
+        private let continuation: AsyncStream<[UInt8]>.Continuation
+        private let amp: SimulatedAmp
+
+        init(amp: SimulatedAmp) {
+            self.amp = amp
+            (incoming, continuation) = AsyncStream.makeStream()
+        }
+
+        func send(_ bytes: [UInt8]) throws { amp.answers(to: bytes).forEach { continuation.yield($0.bytes) } }
+
+        func close() { continuation.finish() }
+    }
+
+    /// As if somebody used the buttons on the amp, without the amp saying a word about it.
+    public func touch(_ parameter: SoundParameter, _ value: Int) {
+        lock.withLock { store(parameter.encode(value), at: parameter.address) }
+    }
+
+    /// From here on it listens, answers, and doesn't change anything in the sound.
+    public func ignoreChanges(_ isIgnoring: Bool = true) {
+        lock.withLock { isIgnoringChanges = isIgnoring }
     }
 
     /// As if somebody changed the preset with the buttons on the amp.
@@ -88,6 +122,7 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
 
         switch message {
         case let .data(address, bytes):
+            if isIgnoringChanges, address >= AmpMemoryMap.activeSound, address < AmpMemoryMap.editorMode { return [] }
             store(bytes, at: address)
             if address == AmpMemoryMap.currentMemory, let slot = PresetSlot(index: Int(bytes.first ?? 0)) {
                 load(slot)

@@ -37,14 +37,19 @@ struct AmpClient: Sendable {
     var play: @Sendable (Sound) async throws -> Void
     /// Changes the sound that's playing, the saved presets are not touched.
     var setParameter: @Sendable (SoundParameter, _ value: Int) async throws -> Void
+    /// What the amp has right now, once our own changes got there.
+    var value: @Sendable (SoundParameter) async throws -> Int
     /// Puts the amp itself in tuner mode, or takes it out.
     var setTunerMode: @Sendable (Bool) async throws -> Void
 }
 
 extension AmpClient: DependencyKey {
 
-    static var liveValue: AmpClient {
-        let session = AmpSession()
+    static var liveValue: AmpClient { live { SimulatedAmp(mode: $0) } }
+
+    /// The tests bring their own simulated amp, to have two apps on the same one.
+    static func live(simulated: @escaping @Sendable (InstrumentMode) -> any AmpTransport) -> AmpClient {
+        let session = AmpSession(simulated: simulated)
         return AmpClient(
             connect: { try await session.connect(to: $0, lookOnly: $1) },
             unlock: { try await session.current().unlock() },
@@ -58,6 +63,7 @@ extension AmpClient: DependencyKey {
             activeSound: { try await session.current().activeSound() },
             play: { try await session.current().play($0) },
             setParameter: { try await session.current().set($0, to: $1) },
+            value: { try await session.current().value(of: $0) },
             setTunerMode: { try await session.current().setTunerMode($0) }
         )
     }
@@ -75,6 +81,11 @@ extension DependencyValues {
 private actor AmpSession {
 
     private var client: KatanaClient?
+    private let simulated: @Sendable (InstrumentMode) -> any AmpTransport
+
+    init(simulated: @escaping @Sendable (InstrumentMode) -> any AmpTransport) {
+        self.simulated = simulated
+    }
 
     func connect(to source: AmpClient.Source, lookOnly: Bool) async throws -> String {
 
@@ -82,7 +93,7 @@ private actor AmpSession {
 
         let transport: any AmpTransport = switch source {
         case .hardware: try CoreMIDITransport.firstKatana()
-        case let .simulated(mode): SimulatedAmp(mode: mode)
+        case let .simulated(mode): simulated(mode)
         }
 
         let ret = KatanaClient(transport: transport, lookOnly: lookOnly)
