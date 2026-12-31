@@ -18,7 +18,8 @@ NAME="$(sed -n 's/^ *PRODUCT_NAME: *//p' Apps/macOS/project.yml)"
 BUILD=.build/installer
 APP="$BUILD/stage/$NAME.app"
 #an installer that isn't notarized never lands in dist, so we can't share it by accident.
-DMG="$BUILD/$NAME.dmg"
+#no spaces in this one, it ends up in a link.
+DMG="$BUILD/${NAME// /-}.dmg"
 
 rm -rf "$BUILD/stage" "$DMG"
 mkdir -p "$BUILD/stage"
@@ -66,5 +67,5 @@ xcrun stapler staple "$DMG"
 spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 
 mkdir -p dist
-cp "$DMG" "dist/$NAME.dmg"
-echo "Done, the installer is in dist/$NAME.dmg"
+cp "$DMG" dist/
+echo "Done, the installer is in dist/$(basename "$DMG")"

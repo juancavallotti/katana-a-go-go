@@ -27,7 +27,7 @@ targets:
         NSBluetoothAlwaysUsageDescription: To connect to your Katana:GO when there is no cable.
     settings:
       #the name people see. The window and the installer take it from here, only the README has to follow by hand.
-      PRODUCT_NAME: KatanaGo2
+      PRODUCT_NAME: Katana a Go Go
       #this one stays even if the name changes, macOS ties the permissions to it.
       PRODUCT_BUNDLE_IDENTIFIER: com.juancavallotti.katana-a-go-go
       SWIFT_VERSION: "6.0"
