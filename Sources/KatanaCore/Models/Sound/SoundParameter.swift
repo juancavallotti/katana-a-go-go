@@ -10,6 +10,13 @@ public struct SoundParameter: Hashable, Sendable {
         case tenthsOfSecond
         /// The amp stores a position in the list of standard frequencies.
         case frequency
+        /// The filters of the EQ, one end of the list is no filter at all.
+        case lowCut
+        case highCut
+        /// How narrow the band is.
+        case bandWidth
+        /// The graphic EQ moves half a decibel at a time, and the middle is zero.
+        case halfDecibels(center: Int)
         /// For lists we show from 1, like people count.
         case number
     }
@@ -48,6 +55,13 @@ public struct SoundParameter: Hashable, Sendable {
         "2 kHz", "2.5 kHz", "3.15 kHz", "4 kHz", "5 kHz", "6.3 kHz", "8 kHz", "10 kHz",
     ]
 
+    static let highCuts = [
+        "630 Hz", "800 Hz", "1 kHz", "1.25 kHz", "1.6 kHz", "2 kHz", "2.5 kHz", "3.15 kHz", "4 kHz", "5 kHz",
+        "6.3 kHz", "8 kHz", "10 kHz", "12.5 kHz", "Flat",
+    ]
+
+    static let bandWidths = ["0.5", "1", "2", "4", "8", "16"]
+
     var width: Int { isWide ? 4 : 1 }
 
     public func clamp(_ value: Int) -> Int {
@@ -75,6 +89,16 @@ public struct SoundParameter: Hashable, Sendable {
             return "\((value + 1) / 10).\((value + 1) % 10) s"
         case .frequency:
             return Self.frequencies[min(max(value, 0), Self.frequencies.count - 1)]
+        case .lowCut:
+            return value == 0 ? "Flat" : Self.frequencies[min(max(value - 1, 0), Self.frequencies.count - 1)]
+        case .highCut:
+            return Self.highCuts[min(max(value, 0), Self.highCuts.count - 1)]
+        case .bandWidth:
+            return Self.bandWidths[min(max(value, 0), Self.bandWidths.count - 1)]
+        case let .halfDecibels(center):
+            let halves = value - center
+            let sign = halves > 0 ? "+" : halves < 0 ? "-" : ""
+            return "\(sign)\(abs(halves) / 2)\(halves.isMultiple(of: 2) ? "" : ".5")"
         case .number:
             return "\(value + 1)"
         }

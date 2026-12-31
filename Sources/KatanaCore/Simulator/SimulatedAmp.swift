@@ -139,7 +139,8 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
         for (offset, pedal) in Pedal.board(for: mode).enumerated() {
             sound[pedal.switchParameter] = (index + offset) % 3 == 0 ? 1 : 0
             let types = pedal.types(for: mode)
-            sound[pedal.typeParameter] = types[(index + offset * 2) % types.count].value
+            if let type = pedal.typeParameter { sound[type] = types[(index + offset * 2) % types.count].value }
+            if let position = pedal.positionParameter { sound[position] = (index + offset) % 2 }
             for (position, knob) in pedal.knobs(in: sound).enumerated() {
                 let share = 25 + (index * 13 + position * 31) % 60
                 sound[knob] = knob.range.lowerBound + (knob.range.upperBound - knob.range.lowerBound) * share / 100

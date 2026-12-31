@@ -18,6 +18,8 @@ enum Artwork {
     static let ampKnob = image("amp-knob")
     static let pedalboard = image("pedalboard")
     static let pedalBody = image("pedal-body")
+    static let pedalBodyWide = image("pedal-body-wide")
+    static let sliderCap = image("slider-cap")
     static let pedalKnob = image("pedal-knob")
     static let tunerMeter = image("tuner-meter")
     /// Without color, so it can be tinted with whatever it has to say.
@@ -32,6 +34,12 @@ enum Artwork {
 
     /// How much of the pedal is above the rubber part.
     static let pedalFaceShare: CGFloat = 0.54
+
+    /// The same for the wide one, it has more room above the rubber.
+    static let widePedalFaceShare: CGFloat = 0.65
+
+    /// How many normal pedals fit in a wide one.
+    static let widePedalWidth: CGFloat = 2.3
 
     private static func image(_ name: String) -> Image {
         Image(name, bundle: .module)

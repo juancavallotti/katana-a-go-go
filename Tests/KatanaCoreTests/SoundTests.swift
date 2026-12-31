@@ -30,15 +30,17 @@ struct SoundTests {
     @Test func noKnobFallsOutsideItsBlockOrSharesABadge() {
 
         for pedal in Pedal.allCases {
-            for type in pedal.types(for: .guitar) + pedal.types(for: .bass) {
+            //the ones without types still have knobs to check.
+            let types = pedal.types(for: .guitar) + pedal.types(for: .bass)
+            for type in types.isEmpty ? [(value: 0, name: "")] : types {
                 var sound = Sound()
-                sound[pedal.typeParameter] = type.value
+                if let parameter = pedal.typeParameter { sound[parameter] = type.value }
                 let knobs = pedal.knobs(in: sound)
 
                 #expect(knobs.allSatisfy { $0.offset + $0.width <= $0.block.length }, "\(pedal.name) \(type.name)")
                 #expect(Set(knobs.map(\.offset)).count == knobs.count, "\(pedal.name) \(type.name)")
                 //nobody knows the knobs of the defretter yet.
-                #expect((1...4).contains(knobs.count) || type.name == "Defretter", "\(pedal.name) \(type.name)")
+                #expect((1...(pedal.isWide ? 11 : 4)).contains(knobs.count) || type.name == "Defretter", "\(pedal.name) \(type.name)")
             }
         }
     }
@@ -64,8 +66,8 @@ struct SoundTests {
 
     @Test func bassHasItsOwnPedalsAndKnobs() {
 
-        #expect(Pedal.board(for: .guitar).map { $0.name(in: .guitar) } == ["Booster", "Mod", "FX", "Delay", "Delay 2", "Reverb"])
-        #expect(Pedal.board(for: .bass).map { $0.name(in: .bass) } == ["Comp", "Drive", "Mod", "FX", "Delay", "Delay 2", "Reverb"])
+        #expect(Pedal.board(for: .guitar).map { $0.name(in: .guitar) } == ["Booster", "Mod", "FX", "Delay", "Delay 2", "Reverb", "EQ", "EQ 2", "Noise"])
+        #expect(Pedal.board(for: .bass).map { $0.name(in: .bass) } == ["Comp", "Drive", "Mod", "FX", "Delay", "Delay 2", "Reverb", "EQ", "EQ 2", "Noise"])
 
         #expect(AmpPanel.knobs(for: .bass).map(\.name).contains("Low Mid"))
         #expect(!AmpPanel.knobs(for: .guitar).map(\.name).contains("Low Mid"))
@@ -85,7 +87,7 @@ struct SoundTests {
 
     @Test func everyParameterWritesToThePlayingSound() {
         for pedal in Pedal.allCases {
-            let parameters = pedal.knobs(in: Sound()) + [pedal.switchParameter, pedal.typeParameter]
+            let parameters = pedal.knobs(in: Sound()) + [pedal.switchParameter, pedal.typeParameter, pedal.positionParameter].compactMap { $0 }
             #expect(parameters.allSatisfy { $0.address < AmpMemoryMap.savedMemories.lowerBound })
         }
     }
@@ -146,6 +148,32 @@ struct SoundOnTheAmpTests {
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(try await client.activeSound() == untouched)
+    }
+
+    /// These bytes came from a real amp, and the BOSS app was showing the values next to them.
+    @Test func readsTheParametricEQLikeTheBossApp() throws {
+
+        var sound = Sound()
+        sound.apply([0x00, 0x14, 0x0D, 0x01, 0x14, 0x17, 0x01, 0x14, 0x14, 0x0E, 0x14], at: AmpAddress(0x20, 0x03, 0x10, 0x00))
+        let shown = Dictionary(uniqueKeysWithValues: Pedal.eq2.knobs(in: sound).map { ($0.name, $0.text(for: sound[$0])) })
+
+        #expect(shown["Low Cut"] == "Flat")
+        #expect(shown["Low"] == "0")
+        #expect(shown["Low Mid"] == "0")
+        #expect(shown["LM Freq"] == "400 Hz")
+        #expect(shown["LM Q"] == "1")
+        #expect(shown["High Cut"] == "Flat")
+
+        //the knob we saw moving.
+        let high = try #require(Pedal.eq2.knobs(in: sound).first { $0.name == "High" })
+        #expect(high.address == AmpAddress(0x20, 0x03, 0x10, 0x08))
+    }
+
+    @Test func theGraphicEQMovesInHalves() {
+        var sound = Sound()
+        sound[Pedal.eq1.typeParameter!] = 1
+        let band = Pedal.eq1.knobs(in: sound)[0]
+        #expect([0, 23, 24, 25, 48].map(band.text) == ["-12", "-0.5", "0", "+0.5", "+12"])
     }
 
     /// Seen on the real amp while the BOSS app was choosing them.

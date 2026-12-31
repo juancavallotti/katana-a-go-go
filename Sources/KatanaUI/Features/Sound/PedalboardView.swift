@@ -97,9 +97,11 @@ struct PedalboardView: View {
         .accessibilityLabel("Amp")
     }
 
+    /// The wide ones don't count, with them everything else would get too small to use. For now they make it scroll.
+    ///
     /// As big as they fit, but never so small that the knobs are hard to grab. On a small screen they scroll.
     private func pedalWidth(in size: CGSize) -> CGFloat {
-        let count = CGFloat(Pedal.board(for: mode).count)
+        let count = CGFloat(Pedal.board(for: mode).filter { !$0.isWide }.count)
         let ampSpace = stages.contains(.amp) ? Self.ampWidth + Self.spacing : 0
         let byWidth = (size.width - ampSpace - Self.spacing * (count + 1)) / count
         let byHeight = (size.height - Self.spacing * 2) * Artwork.pedalBodyRatio
