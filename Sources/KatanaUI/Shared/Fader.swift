@@ -18,7 +18,6 @@ struct Fader: View {
     private var capHeight: CGFloat { size / Self.capRatio }
     private var travel: CGFloat { size * 3.6 }
     private var span: Int { max(parameter.range.upperBound - parameter.range.lowerBound, 1) }
-    private var share: Double { Double(parameter.clamp(value) - parameter.range.lowerBound) / Double(span) }
 
     var body: some View {
         VStack(spacing: size * 0.1) {
@@ -54,21 +53,17 @@ struct Fader: View {
                 .resizable()
                 .frame(width: size, height: capHeight)
                 .shadow(color: .black.opacity(0.5), radius: 2, y: 2)
-                .offset(y: travel * (0.5 - share))
+                .offset(y: travel * (0.5 - parameter.share(of: value)))
         }
         .frame(width: size, height: travel + capHeight)
         .contentShape(.rect)
-        .gesture(drag)
-    }
-
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 1)
-            .onChanged { gesture in
-                let start = dragStart ?? value
-                dragStart = start
-                let moved = -gesture.translation.height / travel * Double(span)
-                onChange(parameter.clamp(start + Int(moved.rounded())))
-            }
-            .onEnded { _ in dragStart = nil }
+        .onVerticalDrag { translation in
+            let start = dragStart ?? value
+            dragStart = start
+            let moved = -translation / travel * Double(span)
+            onChange(parameter.clamp(start + Int(moved.rounded())))
+        } ended: {
+            dragStart = nil
+        }
     }
 }

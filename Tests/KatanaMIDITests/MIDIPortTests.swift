@@ -12,4 +12,12 @@ struct MIDIPortTests {
     @Test func findsNothingWhenThereIsNoKatana() {
         #expect(MIDIPort.rankKatanas(["IAC Driver Bus 1"]).isEmpty)
     }
+
+    /// Over Bluetooth the entity can be called just "Bluetooth", and then we'd never find the amp.
+    @Test func putsTheNameOfTheDeviceInFront() {
+        #expect(MIDIPort.fullName(entity: "Bluetooth", device: "KATANA:GO") == "KATANA:GO Bluetooth")
+        #expect(MIDIPort.fullName(entity: "", device: "KATANA:GO") == "KATANA:GO")
+        //over USB there's nothing to add.
+        #expect(MIDIPort.fullName(entity: "KATANA:GO DAW CTRL", device: "KATANA:GO") == "KATANA:GO DAW CTRL")
+    }
 }

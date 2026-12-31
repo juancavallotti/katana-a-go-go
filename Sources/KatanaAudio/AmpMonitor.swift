@@ -2,13 +2,13 @@ import AVFoundation
 import KatanaCore
 import os
 
-/// Plays the sound of the amp through the speakers of the computer, live.
+/// Plays the sound of the amp through the speakers of this device, live.
 ///
 /// Usually we will want to `start` it, and keep the stream it gives back for as long as we want to hear the amp.
 /// Nothing is recorded, the sound only passes by.
 ///
-/// NOTE: for now this is only for the Mac. An iPhone hears the amp over USB-C as well, but there the system decides
-/// where the sound comes out, and we need a real phone to see if it lets us use its own speaker.
+/// NOTE: an iPhone hears the amp over USB-C as well, but there the system decides where the sound comes out, and we
+/// need a real phone to see if it lets us use its own speaker.
 public final class AmpMonitor: @unchecked Sendable {
 
     public enum Failure: LocalizedError, Equatable {
@@ -17,20 +17,20 @@ public final class AmpMonitor: @unchecked Sendable {
         case notFound
         case noSpeakers
         case couldNotStart
-        case notHereYet
+        case phoneSaysNo
 
         public var errorDescription: String? {
             switch self {
             case .notAllowed:
-                "I need permission to listen to the amp. You can give it in System Settings, Privacy & Security, Microphone."
+                AmpAudioInput.Failure.notAllowed.errorDescription
             case .notFound:
                 "I can't hear the amp. This needs the USB cable, Bluetooth doesn't bring the sound."
             case .noSpeakers:
                 "I can't find any speakers other than the amp itself."
             case .couldNotStart:
                 "I found the amp but I couldn't play its sound here."
-            case .notHereYet:
-                "I can only do this on the Mac for now."
+            case .phoneSaysNo:
+                "The iPhone doesn't let me listen to the amp and use its own speaker at the same time. Try with headphones."
             }
         }
     }
@@ -45,6 +45,9 @@ public final class AmpMonitor: @unchecked Sendable {
         set {
             let position = Float(min(max(newValue, 0), 1))
             target.withLock { $0 = Self.loudest * position * position * position }
+            #if os(iOS)
+            player.withLock { $0 }?.volumeChanged()
+            #endif
         }
     }
 
@@ -78,7 +81,22 @@ public final class AmpMonitor: @unchecked Sendable {
 
     #else
 
-    public func start() async throws -> AsyncThrowingStream<Double, Error> { throw Failure.notHereYet }
+    //on the Mac the audio thread reads the volume by itself, here somebody has to tell the player.
+    private let player = OSAllocatedUnfairLock<PhoneMonitorPlayer?>(initialState: nil)
+
+    /// The same as on the Mac, but a phone call ends it too.
+    public func start() async throws -> AsyncThrowingStream<Double, Error> {
+
+        guard try PhoneAudioSession.findTheAmp() != nil else { throw Failure.notFound }
+        guard await PhoneAudioSession.isAllowed else { throw Failure.notAllowed }
+
+        let (ret, continuation) = AsyncThrowingStream<Double, Error>.makeStream()
+        let player = PhoneMonitorPlayer(gain: target, continuation: continuation)
+        self.player.withLock { $0 = player }
+        continuation.onTermination = { _ in player.stop() }
+        player.start()
+        return ret
+    }
 
     #endif
 }

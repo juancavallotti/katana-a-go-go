@@ -82,7 +82,7 @@ struct TunerView: View {
 }
 
 /// An old meter with a needle, from 50 cents flat to 50 cents sharp.
-private struct TunerMeter: View {
+struct TunerMeter: View {
 
     //nil when there's no note, and the needle goes back to rest.
     let cents: Double?
@@ -172,7 +172,7 @@ private struct Needle: Shape {
     }
 }
 
-private struct Lamp: View {
+struct Lamp: View {
 
     let symbol: String
     let color: Color

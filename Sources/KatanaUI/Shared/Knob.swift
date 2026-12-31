@@ -16,22 +16,21 @@ struct Knob: View {
     @State private var dragStart: Int?
     @State private var isHovered = false
 
-    //the pointer goes from 7 to 5 o'clock.
-    private static let sweep = 270.0
-
     //moving this many points goes from one end to the other.
     private static let dragLength = 180.0
 
     var body: some View {
         VStack(spacing: size * 0.06) {
-            image
-                .resizable()
-                .scaledToFit()
-                .overlay { pointer }
-                .frame(width: size, height: size)
-                .shadow(color: .black.opacity(0.5), radius: size * 0.05, y: size * 0.05)
+            KnobFace(image: image, share: parameter.share(of: value), size: size)
                 .contentShape(Circle())
-                .gesture(drag)
+                .onVerticalDrag { translation in
+                    let start = dragStart ?? value
+                    dragStart = start
+                    let moved = -translation / Self.dragLength * Double(span)
+                    onChange(parameter.clamp(start + Int(moved.rounded())))
+                } ended: {
+                    dragStart = nil
+                }
 
             if isCompact {
                 Text(dragStart != nil || isHovered ? parameter.text(for: value) : parameter.name)
@@ -59,6 +58,31 @@ struct Knob: View {
         }
     }
 
+    private var span: Int { parameter.range.upperBound - parameter.range.lowerBound }
+
+    private var step: Int { max(span / 20, 1) }
+}
+
+/// Only the picture of a knob, for the places where there's nothing to turn.
+struct KnobFace: View {
+
+    let image: Image
+    /// From 0 to 1.
+    let share: Double
+    let size: CGFloat
+
+    //the pointer goes from 7 to 5 o'clock.
+    private static let sweep = 270.0
+
+    var body: some View {
+        image
+            .resizable()
+            .scaledToFit()
+            .overlay { pointer }
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(0.5), radius: size * 0.05, y: size * 0.05)
+    }
+
     //the picture has its light coming from above, so only the pointer turns.
     private var pointer: some View {
         Capsule()
@@ -67,23 +91,12 @@ struct Knob: View {
             .offset(y: -size * 0.25)
             .rotationEffect(.degrees(share * Self.sweep - Self.sweep / 2))
     }
+}
 
-    private var span: Int { parameter.range.upperBound - parameter.range.lowerBound }
+extension SoundParameter {
 
-    private var step: Int { max(span / 20, 1) }
-
-    private var share: Double {
-        Double(parameter.clamp(value) - parameter.range.lowerBound) / Double(max(span, 1))
-    }
-
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 1)
-            .onChanged { gesture in
-                let start = dragStart ?? value
-                dragStart = start
-                let moved = -gesture.translation.height / Self.dragLength * Double(span)
-                onChange(parameter.clamp(start + Int(moved.rounded())))
-            }
-            .onEnded { _ in dragStart = nil }
+    /// How far it's turned, from 0 to 1.
+    func share(of value: Int) -> Double {
+        Double(clamp(value) - range.lowerBound) / Double(max(range.upperBound - range.lowerBound, 1))
     }
 }

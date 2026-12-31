@@ -87,7 +87,15 @@ private struct LookOnlyBar: View {
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(.bar)
-        .confirmationDialog("Did you back up your presets in Boss Tone Studio?", isPresented: $isAsking) {
+        .unlockDialog(isPresented: $isAsking, unlock: unlock)
+    }
+}
+
+extension View {
+
+    /// What we ask before letting the app change things on a real amp, it's the same on every device.
+    func unlockDialog(isPresented: Binding<Bool>, unlock: @escaping () -> Void) -> some View {
+        confirmationDialog("Did you back up your presets in Boss Tone Studio?", isPresented: isPresented, titleVisibility: .visible) {
             Button("Yes, unlock") { unlock() }
             Button("Not yet", role: .cancel) {}
         } message: {

@@ -156,7 +156,7 @@ struct PedalView: View {
     }
 }
 
-private struct Led: View {
+struct Led: View {
 
     let isOn: Bool
     let size: CGFloat
@@ -177,7 +177,7 @@ private struct Led: View {
     }
 }
 
-private extension Pedal {
+extension Pedal {
 
     /// The picture of the pedal is gray, this is what paints it.
     var color: Color {

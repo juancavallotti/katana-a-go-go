@@ -4,7 +4,8 @@ import PackageDescription
 let package = Package(
     name: "KatanaKit",
     //everything in this package builds for both, the apps are only thin shells on top.
-    platforms: [.macOS(.v14), .iOS(.v17)],
+    //the iPhone app is only for Juan's phone, so there we can count on Liquid Glass being around.
+    platforms: [.macOS(.v14), .iOS("26.0")],
     products: [
         .library(name: "KatanaCore", targets: ["KatanaCore"]),
         .library(name: "KatanaMIDI", targets: ["KatanaMIDI"]),
