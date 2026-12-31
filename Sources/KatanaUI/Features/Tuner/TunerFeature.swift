@@ -17,6 +17,8 @@ struct TunerFeature {
         //the amp has a tuner too. When it talks to us we show that one, so both screens say the same.
         var isAmpTuning = false
         var ampNote: Note?
+        //we asked for its tuner and it didn't answer yet.
+        var isWaitingForTheAmp = false
 
         @Shared(.appStorage("tunerReference")) var reference = 440
 
@@ -55,6 +57,7 @@ struct TunerFeature {
 
             case let .ampHeard(note):
                 state.isAmpTuning = true
+                state.isWaitingForTheAmp = false
                 state.ampNote = note
                 return .none
 

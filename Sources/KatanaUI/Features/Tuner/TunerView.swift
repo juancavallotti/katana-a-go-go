@@ -30,6 +30,12 @@ struct TunerView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
+                if store.isWaitingForTheAmp {
+                    Text("The amp isn't using its own tuner yet. If your phone is connected to it, close the BOSS app or turn off Bluetooth on the phone. I'll keep trying.")
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text("I'm listening to the sound that comes out of the amp, so turn off the octave and pitch effects while you tune.")
                     .font(.callout)
                     .foregroundStyle(.secondary)

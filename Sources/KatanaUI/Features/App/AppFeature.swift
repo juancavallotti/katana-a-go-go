@@ -46,7 +46,7 @@ struct AppFeature {
         case tuner(PresentationAction<TunerFeature.Action>)
     }
 
-    private enum CancelID { case connection, looking }
+    private enum CancelID { case connection, looking, tunerMode }
 
     @Dependency(\.ampClient) var ampClient
     @Dependency(\.continuousClock) var clock
@@ -97,11 +97,20 @@ struct AppFeature {
 
             case .tunerTapped:
                 guard state.isConnected, state.tuner == nil, let source = state.source else { return .none }
-                state.tuner = TunerFeature.State(source: source)
-                return setTunerMode(true, state)
+                var tuner = TunerFeature.State(source: source)
+                tuner.isWaitingForTheAmp = source == .hardware && !state.isLookOnly
+                state.tuner = tuner
+                return askForTheTuner(state)
+
+            case .tuner(.presented(.ampHeard)):
+                return .cancel(id: CancelID.tunerMode)
 
             case .tuner(.dismiss):
-                return setTunerMode(false, state)
+                guard !state.isLookOnly else { return .none }
+                return .concatenate(
+                    .cancel(id: CancelID.tunerMode),
+                    .run { _ in try? await ampClient.setTunerMode(false) }
+                )
 
             case .disconnectTapped:
                 state.tuner = nil
@@ -110,6 +119,7 @@ struct AppFeature {
                 return .merge(
                     .cancel(id: CancelID.connection),
                     .cancel(id: CancelID.looking),
+                    .cancel(id: CancelID.tunerMode),
                     .send(.presets(.ampLeft)),
                     .send(.sound(.ampLeft)),
                     .run { _ in await ampClient.disconnect() }
@@ -149,7 +159,7 @@ struct AppFeature {
             case .ampLeft:
                 state.tuner = nil
                 state.connection = .disconnected(reason: "The amp got disconnected.")
-                return .merge(.send(.presets(.ampLeft)), .send(.sound(.ampLeft)), .cancel(id: CancelID.looking), waitForTheAmp(state))
+                return .merge(.send(.presets(.ampLeft)), .send(.sound(.ampLeft)), .cancel(id: CancelID.looking), .cancel(id: CancelID.tunerMode), waitForTheAmp(state))
 
             case .presets(.loadFinished), .presets(.loadFailed):
                 return .send(.sound(.read))
@@ -184,10 +194,17 @@ struct AppFeature {
     }
 
     /// Our tuner works from the sound, so if the amp doesn't want to change modes we can tune anyway.
-    private func setTunerMode(_ isOn: Bool, _ state: State) -> Effect<Action> {
+    /// The amp doesn't listen to this one while a phone is connected to it, so we insist until it starts talking.
+    private func askForTheTuner(_ state: State) -> Effect<Action> {
 
         guard !state.isLookOnly else { return .none }
-        return .run { _ in try? await ampClient.setTunerMode(isOn) }
+        return .run { _ in
+            while true {
+                try? await ampClient.setTunerMode(true)
+                try await clock.sleep(for: .seconds(2))
+            }
+        }
+        .cancellable(id: CancelID.tunerMode, cancelInFlight: true)
     }
 
     private func keepLooking() -> Effect<Action> {

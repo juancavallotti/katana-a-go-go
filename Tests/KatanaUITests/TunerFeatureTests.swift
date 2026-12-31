@@ -49,6 +49,7 @@ struct TunerFeatureTests {
 
         let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
             $0.defaultAppStorage = settings
+            $0.continuousClock = TestClock()
             $0.ampClient.setTunerMode = { isOn in sent.withValue { $0.append(isOn) } }
         }
         store.exhaustivity = .off
@@ -62,12 +63,40 @@ struct TunerFeatureTests {
         #expect(sent.value == (isUnlocked ? [true, false] : []))
     }
 
+    /// With a phone connected the amp ignores us, and it has to work by itself as soon as the phone leaves.
+    @Test func insistsUntilTheAmpTunes() async {
+
+        let clock = TestClock()
+        let sent = LockIsolated<[Bool]>([])
+        let store = TestStore(initialState: AppFeature.State(connection: .connected(ampName: "Katana"), source: .simulated(.bass))) {
+            AppFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+            $0.ampClient.setTunerMode = { isOn in sent.withValue { $0.append(isOn) } }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.tunerTapped)
+        await clock.advance(by: .seconds(4))
+        #expect(sent.value == [true, true, true])
+
+        await store.send(.received(.data(address: AmpMemoryMap.tunerReading, bytes: [0, 1, 3, 8, 8, 1])))
+        await store.receive(\.tuner.presented.ampHeard)
+        await clock.advance(by: .seconds(10))
+        #expect(sent.value == [true, true, true])
+
+        await store.send(.tuner(.dismiss))
+        await store.finish()
+        #expect(sent.value == [true, true, true, false])
+    }
+
     /// When the amp says what it hears we believe the amp and not our own ears.
     @Test func showsTheReadingOfTheAmp() async {
 
         let store = TestStore(initialState: AppFeature.State(connection: .connected(ampName: "Katana"), source: .simulated(.bass))) {
             AppFeature()
         } withDependencies: {
+            $0.continuousClock = TestClock()
             $0.ampClient.setTunerMode = { _ in }
         }
         store.exhaustivity = .off
@@ -98,6 +127,7 @@ struct TunerFeatureTests {
         let store = TestStore(initialState: AppFeature.State(connection: .connected(ampName: "Katana"), source: .simulated(.bass))) {
             AppFeature()
         } withDependencies: {
+            $0.continuousClock = TestClock()
             $0.ampClient.setTunerMode = { _ in }
         }
         store.exhaustivity = .off
