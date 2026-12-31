@@ -52,6 +52,7 @@ public actor KatanaClient {
     private var assembler = SysExAssembler()
     private var listening: Task<Void, Never>?
     private var isClosed = false
+    private var isTuning = false
     private(set) var isLookOnly: Bool
     private var pending: PendingRead?
     private var lastReadId = 0
@@ -89,13 +90,31 @@ public actor KatanaClient {
         try sayHello()
     }
 
+    /// The amp can forget about us with the cable still in, we saw it happen when a phone left its Bluetooth. After
+    /// that it ignores part of what we ask for, until we say hello again.
+    func sayHelloIfForgotten() async throws {
+        guard !isLookOnly, try await read(AmpMemoryMap.editorMode, length: 1) == [0] else { return }
+        try sayHello()
+    }
+
     private func sayHello() throws {
         try write([1], to: AmpMemoryMap.editorMode)
+    }
+
+    /// The same thing the BOSS app does when somebody opens its tuner.
+    public func setTunerMode(_ isOn: Bool) throws {
+        //without a hello it doesn't listen, and saying it twice doesn't hurt.
+        if isOn { try sayHello() }
+        try write([isOn ? 1 : 0], to: AmpMemoryMap.tunerMode)
+        isTuning = isOn
     }
 
     public func disconnect() {
 
         guard !isClosed else { return }
+
+        //we don't want to leave with the amp stuck in the tuner.
+        if isTuning { try? setTunerMode(false) }
 
         //if the cable is already out this fails, and that's fine because we are leaving anyway.
         //and in look only mode there was no hello, so there is no goodbye either.

@@ -31,6 +31,39 @@ struct KatanaClientTests {
         ])
     }
 
+    /// Leaving with the tuner on would leave the amp stuck there.
+    @Test func takesTheAmpOutOfTheTunerBeforeLeaving() async throws {
+
+        let amp = SimulatedAmp()
+        let client = try await connect(to: amp)
+        try await client.setTunerMode(true)
+        await client.disconnect()
+
+        #expect(amp.receivedMessages == [
+            .data(address: AmpMemoryMap.editorMode, bytes: [1]),
+            .data(address: AmpMemoryMap.editorMode, bytes: [1]),
+            .data(address: AmpMemoryMap.tunerMode, bytes: [1]),
+            .data(address: AmpMemoryMap.tunerMode, bytes: [0]),
+            .data(address: AmpMemoryMap.editorMode, bytes: [0]),
+        ])
+    }
+
+    /// This is what kept the real amp from going into tuner mode.
+    @Test func saysHelloAgainWhenTheAmpForgets() async throws {
+
+        let amp = SimulatedAmp()
+        let client = try await connect(to: amp)
+        let hello = RolandMessage.data(address: AmpMemoryMap.editorMode, bytes: [1])
+
+        try await client.lookAgain()
+        #expect(amp.receivedMessages.filter { $0 == hello }.count == 1)
+
+        amp.forgetTheEditor()
+        try await client.lookAgain()
+        #expect(amp.receivedMessages.filter { $0 == hello }.count == 2)
+        #expect(try await client.read(AmpMemoryMap.editorMode, length: 1) == [1])
+    }
+
     @Test func readsAllTheNamesWithoutSwitchingPresets() async throws {
 
         let amp = SimulatedAmp()

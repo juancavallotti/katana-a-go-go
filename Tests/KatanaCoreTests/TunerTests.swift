@@ -49,6 +49,26 @@ struct TunerTests {
         #expect(listen(to: Array(repeating: 0, count: 24_000)).allSatisfy { $0 == nil })
     }
 
+    /// These came out of the real amp with a bass plugged in.
+    @Test func understandsTheTunerOfTheAmp() throws {
+
+        let flatE = try #require(Note(ampReading: [0x1C, 0x00, 0x0D, 0x01, 0x0B, 0x00]))
+        #expect(flatE.name == "E")
+        #expect(flatE.octave == 1)
+        #expect(flatE.cents == -16.45)
+        #expect(!flatE.isInTune)
+
+        let goodG = try #require(Note(ampReading: [0x2B, 0x01, 0x03, 0x0B, 0x04, 0x01]))
+        #expect(goodG.name == "G")
+        #expect(goodG.octave == 2)
+        #expect(goodG.cents == 0.44)
+        #expect(goodG.isInTune)
+
+        //nobody is playing.
+        #expect(Note(ampReading: [0x00, 0x01, 0x03, 0x08, 0x08, 0x01]) == nil)
+        #expect(Note(ampReading: []) == nil)
+    }
+
     @Test func theReferenceMovesTheNotes() throws {
         #expect(try #require(Note(frequency: 440)).cents == 0)
         #expect(try #require(Note(frequency: 442, reference: 442)).isInTune)

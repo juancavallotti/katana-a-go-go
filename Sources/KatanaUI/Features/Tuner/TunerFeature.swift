@@ -14,18 +14,25 @@ struct TunerFeature {
         var frequency: Double?
         var problem: String?
 
+        //the amp has a tuner too. When it talks to us we show that one, so both screens say the same.
+        var isAmpTuning = false
+        var ampNote: Note?
+        //we asked for its tuner and it didn't answer yet.
+        var isWaitingForTheAmp = false
+
         @Shared(.appStorage("tunerReference")) var reference = 440
 
         static let references = 430...450
 
         var note: Note? {
-            frequency.flatMap { Note(frequency: $0, reference: Double(reference)) }
+            isAmpTuning ? ampNote : frequency.flatMap { Note(frequency: $0, reference: Double(reference)) }
         }
     }
 
     enum Action: Equatable {
         case started
         case heard(Double?)
+        case ampHeard(Note?)
         case failed(String)
         case referenceChanged(Int)
     }
@@ -46,6 +53,12 @@ struct TunerFeature {
 
             case let .heard(frequency):
                 state.frequency = frequency
+                return .none
+
+            case let .ampHeard(note):
+                state.isAmpTuning = true
+                state.isWaitingForTheAmp = false
+                state.ampNote = note
                 return .none
 
             case let .failed(problem):

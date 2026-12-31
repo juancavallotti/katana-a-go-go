@@ -20,12 +20,22 @@ struct TunerView: View {
                 Lamp(symbol: "♯", color: .orange, isOn: note.map { !$0.isInTune && $0.cents > 0 } ?? false)
             }
 
-            if let problem = store.problem {
+            if store.isAmpTuning {
+                Text("This is the tuner of the amp.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else if let problem = store.problem {
                 Text(problem)
                     .foregroundStyle(.orange)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
+                if store.isWaitingForTheAmp {
+                    Text("The amp isn't using its own tuner yet. If your phone is connected to it, close the BOSS app or turn off Bluetooth on the phone. I'll keep trying.")
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text("I'm listening to the sound that comes out of the amp, so turn off the octave and pitch effects while you tune.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -34,13 +44,16 @@ struct TunerView: View {
             }
 
             HStack {
-                Stepper(
-                    "Pitch \(store.reference) Hz",
-                    value: Binding(get: { store.reference }, set: { store.send(.referenceChanged($0)) }),
-                    in: TunerFeature.State.references
-                )
-                .monospacedDigit()
-                .fixedSize()
+                if !store.isAmpTuning {
+                    //the amp has its own reference, this one is only for ours.
+                    Stepper(
+                        "Pitch \(store.reference) Hz",
+                        value: Binding(get: { store.reference }, set: { store.send(.referenceChanged($0)) }),
+                        in: TunerFeature.State.references
+                    )
+                    .monospacedDigit()
+                    .fixedSize()
+                }
                 Spacer()
                 Button("Done") { dismiss() }
                     .keyboardShortcut(.defaultAction)
