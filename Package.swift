@@ -7,9 +7,14 @@ let package = Package(
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .library(name: "KatanaCore", targets: ["KatanaCore"]),
+        .library(name: "KatanaMIDI", targets: ["KatanaMIDI"]),
     ],
     targets: [
         .target(name: "KatanaCore"),
+        .target(name: "KatanaMIDI", dependencies: ["KatanaCore"]),
+        //a read-only command line check, to see what a real amp answers.
+        .executableTarget(name: "katana-probe", dependencies: ["KatanaCore", "KatanaMIDI"]),
         .testTarget(name: "KatanaCoreTests", dependencies: ["KatanaCore"]),
+        .testTarget(name: "KatanaMIDITests", dependencies: ["KatanaMIDI"]),
     ]
 )
