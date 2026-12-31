@@ -19,6 +19,10 @@ targets:
         product: KatanaUI
       - package: KatanaKit
         product: KatanaCore
+      #the agents start this one, it travels next to the app so there's nothing else to install.
+      - target: katana-mcp
+        copy:
+          destination: executables
     info:
       path: Info.plist
       properties:
@@ -36,3 +40,16 @@ targets:
       #signs to run locally, no developer account needed.
       CODE_SIGN_IDENTITY: "-"
     scheme: {}
+
+  katana-mcp:
+    type: tool
+    platform: macOS
+    sources: [../../Sources/katana-mcp]
+    dependencies:
+      - package: KatanaKit
+        product: KatanaAgent
+    settings:
+      SWIFT_VERSION: "6.0"
+      CODE_SIGN_IDENTITY: "-"
+      #it uses the same libraries as the app.
+      LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"

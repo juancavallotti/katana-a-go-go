@@ -13,6 +13,18 @@ Katana a Go Go, a native Mac app to control the Boss Katana:GO, a bit more usefu
 
 It needs macOS 14 or newer, and works on Apple silicon and Intel. The first time you open the tuner, macOS asks for the microphone: that's how the app hears the amp, nothing is recorded.
 
+## Let an AI agent help with your sound
+
+The app comes with an MCP server, so an AI agent can see the sound that's playing, change it and explain what it did. You see the knobs move, and one button undoes all of it. It never touches your saved presets, and it only works while the app is open.
+
+With Claude Code, run this once:
+
+```bash
+claude mcp add --scope user katana -- "/Applications/Katana a Go Go.app/Contents/MacOS/katana-mcp"
+```
+
+For other agents, point them to that same program. In the app, Amp > Connect an AI Agent has both ready to copy. Then ask for something like "make it warmer, with a bit of room".
+
 ## What's inside
 
 ```
@@ -20,7 +32,9 @@ Apps/macOS/           the Mac app, only a window around KatanaUI
 Sources/KatanaCore/   the amp's language, the client and a simulated amp
 Sources/KatanaMIDI/   the connection through Core MIDI, USB or Bluetooth
 Sources/KatanaAudio/  the sound of the amp over USB, for the tuner and to hear it here
+Sources/KatanaAgent/  what the AI agents can see and do, and how they get to the app
 Sources/KatanaUI/     the screens and their logic, built with TCA. Works on macOS and iOS
+Sources/katana-mcp/   the program the agents start, it only passes messages to the app
 Sources/katana-probe/ command line check, reads the preset names and nothing else
 scripts/              builds the installer
 dist/                 the installer people download
