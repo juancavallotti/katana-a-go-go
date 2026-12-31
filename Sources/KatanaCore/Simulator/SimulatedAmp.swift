@@ -42,6 +42,11 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
             let nameAddress = AmpMemoryMap.savedSound(slot).advanced(by: AmpMemoryMap.nameHeaderLength)
             store(Array(padded.utf8), at: nameAddress)
             storeSampleSettings(for: slot)
+
+            //the bass side only has names for now.
+            let bassName = "Bass \(slot.label)".padding(toLength: AmpMemoryMap.nameLength, withPad: " ", startingAt: 0)
+            let bassAddress = AmpMemoryMap.savedSound(slot, in: .bass).advanced(by: AmpMemoryMap.nameHeaderLength)
+            store(Array(bassName.utf8), at: bassAddress)
         }
         copyToActiveSound(PresetSlot.all[0])
     }

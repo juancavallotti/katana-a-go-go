@@ -52,6 +52,7 @@ public actor KatanaClient {
     private var assembler = SysExAssembler()
     private var listening: Task<Void, Never>?
     private var isClosed = false
+    private var saidHello = false
     private var pending: PendingRead?
     private var lastReadId = 0
     private var lastRead: Task<Void, Never>?
@@ -65,7 +66,9 @@ public actor KatanaClient {
         (messages, messagesContinuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
     }
 
-    public func connect() throws {
+    /// Starts listening and says hello. Without the hello we don't write a single byte to the amp, that's meant for
+    /// a first look at an amp we don't know.
+    public func connect(sayingHello: Bool = true) throws {
 
         guard listening == nil else { return }
 
@@ -76,7 +79,9 @@ public actor KatanaClient {
             await self?.finish()
         }
 
+        guard sayingHello else { return }
         try write([1], to: AmpMemoryMap.editorMode)
+        saidHello = true
     }
 
     public func disconnect() {
@@ -84,7 +89,7 @@ public actor KatanaClient {
         guard !isClosed else { return }
 
         //if the cable is already out this fails, and that's fine because we are leaving anyway.
-        try? write([0], to: AmpMemoryMap.editorMode)
+        if saidHello { try? write([0], to: AmpMemoryMap.editorMode) }
         transport.close()
         finish()
     }

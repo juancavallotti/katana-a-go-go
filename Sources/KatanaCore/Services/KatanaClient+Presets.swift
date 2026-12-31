@@ -9,8 +9,8 @@ extension KatanaClient {
     }
 
     /// Reads the name straight from the saved memory, there is no need to load the preset first.
-    public func name(of slot: PresetSlot) async throws -> String {
-        try await readName(at: AmpMemoryMap.savedSound(slot))
+    public func name(of slot: PresetSlot, in mode: InstrumentMode = .guitar) async throws -> String {
+        try await readName(at: AmpMemoryMap.savedSound(slot, in: mode))
     }
 
     public func activeSoundName() async throws -> String {
