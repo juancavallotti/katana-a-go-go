@@ -13,7 +13,7 @@ final class MonitorPlayer: @unchecked Sendable {
     private static let bufferSize = 128
 
     //a bass still sounds like a bass without these, our ears fill in the low note from the ones above it.
-    //NOTE: the headphone jack of some computers counts as built in too, for now it loses them as well.
+    //only for the speakers inside of the computer, headphones and big speakers get everything.
     private static let lowestForSmallSpeakers = 90.0
 
     private let gain: OSAllocatedUnfairLock<Float>
@@ -93,7 +93,7 @@ final class MonitorPlayer: @unchecked Sendable {
         //headphones can bring their own microphone, and that's not what we want to hear.
         let sound = Self.sound(
             gain: gain, skippingInputs: speakers.streams(.input).count, outputs: speakers.streams(.output).count,
-            lowCut: speakers.isBuiltIn ? LowCut(below: Self.lowestForSmallSpeakers, rate: amp.rate) : nil
+            lowCut: speakers.isInternalSpeaker ? LowCut(below: Self.lowestForSmallSpeakers, rate: amp.rate) : nil
         )
         guard AudioDeviceCreateIOProcIDWithBlock(&playing, id, nil, sound) == noErr,
               AudioDeviceStart(id, playing) == noErr

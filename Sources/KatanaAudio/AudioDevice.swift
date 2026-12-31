@@ -42,6 +42,14 @@ struct AudioDevice: Equatable {
 
     var isBuiltIn: Bool { value(kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn }
 
+    /// The headphone jack is built in too, but what's plugged in there can play the lows.
+    var isInternalSpeaker: Bool {
+        isBuiltIn && value(kAudioDevicePropertyDataSource, scope: kAudioObjectPropertyScopeOutput) == Self.internalSpeaker
+    }
+
+    //'ispk', the name for this one is in IOKit and not in here.
+    private static let internalSpeaker = UInt32(0x6973_706B)
+
     var rate: Double {
         get { value(kAudioDevicePropertyNominalSampleRate) ?? 0 }
         nonmutating set { set(kAudioDevicePropertyNominalSampleRate, to: newValue) }
