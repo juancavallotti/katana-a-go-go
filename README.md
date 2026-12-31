@@ -38,7 +38,7 @@ No amp around? Pick "Use the simulated amp" in the app, or start it with `--simu
 BOSS doesn't publish how the Katana:GO talks, so this app exists because other people worked it out first and shared it:
 
 - [gpassera](https://github.com/gpassera), for [katana-go-editor](https://github.com/gpassera/katana-go-editor), a complete editor in one web page. It showed us where every setting lives, and how to read and write it.
-- [Henryforce](https://github.com/Henryforce), for [KatanaSwift](https://github.com/Henryforce/KatanaSwift) (Apache 2.0). Its [address table](https://github.com/Henryforce/KatanaSwift/blob/main/KATANA_MIDI_ADDRESSES.md) is the one we check ours against, and it helped with the drive types and the settings of the effects.
+- [Henryforce](https://github.com/Henryforce), for [KatanaSwift](https://github.com/Henryforce/KatanaSwift) (Apache 2.0). Its [address table](https://github.com/Henryforce/KatanaSwift/blob/main/SupportingFiles/KATANA_MIDI_ADDRESSES.md) is the one we check ours against, and it helped with the drive types and the settings of the effects.
 - [Pyrrhu5](https://github.com/Pyrrhu5), for [boss-katana-go](https://github.com/Pyrrhu5/boss-katana-go) (GPL 3.0), on how the amp works over Bluetooth, and how to record what the BOSS app says to it.
 - The people of [VGuitarForums](https://www.vguitarforums.com/smf/index.php?topic=37162.0), where we found the message that turns on the tuner of the amp.
 - [katana-dev](https://github.com/katana-dev/docs), and [haze](https://github.com/wiktor-jozwiak/haze) by [wiktor-jozwiak](https://github.com/wiktor-jozwiak), for what they share about the rest of the Katana family.
