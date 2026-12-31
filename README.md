@@ -19,7 +19,7 @@ It needs macOS 14 or newer, and works on Apple silicon and Intel. The first time
 Apps/macOS/           the Mac app, only a window around KatanaUI
 Sources/KatanaCore/   the amp's language, the client and a simulated amp
 Sources/KatanaMIDI/   the connection through Core MIDI, USB or Bluetooth
-Sources/KatanaAudio/  the sound of the amp over USB, for the tuner
+Sources/KatanaAudio/  the sound of the amp over USB, for the tuner and to hear it here
 Sources/KatanaUI/     the screens and their logic, built with TCA. Works on macOS and iOS
 Sources/katana-probe/ command line check, reads the preset names and nothing else
 scripts/              builds the installer

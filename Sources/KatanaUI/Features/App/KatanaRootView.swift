@@ -23,6 +23,10 @@ public struct KatanaRootView: View {
             detail
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
+                        MonitorControl(store: store.scope(state: \.monitor, action: \.monitor), source: store.source)
+                            .disabled(!store.isConnected)
+                    }
+                    ToolbarItem(placement: .primaryAction) {
                         Button("Tuner", systemImage: "tuningfork") { store.send(.tunerTapped) }
                             .labelStyle(.titleAndIcon)
                             .keyboardShortcut("t")
