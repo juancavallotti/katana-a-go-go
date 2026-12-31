@@ -27,7 +27,7 @@ extension KatanaClient {
     public func lookAgain() async throws {
         _ = try await read(AmpMemoryMap.currentMemory, length: 1)
 
-        guard isLookOnly else { return }
+        guard isLookOnly else { return try await sayHelloIfForgotten() }
         for block in [SoundBlock.routing, .amp, .switches] {
             _ = try await read(block.address(), length: block.length)
         }

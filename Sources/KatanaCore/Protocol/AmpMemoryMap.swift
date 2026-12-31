@@ -7,11 +7,13 @@ public enum AmpMemoryMap {
     /// Which memory is loaded. Writing to it loads another one.
     public static let currentMemory = AmpAddress(0x00, 0x00, 0x00, 0x00)
 
-    /// 1 while an editor is connected, 0 when it leaves.
+    /// 1 while an editor is connected, 0 when it leaves. The amp can go back to 0 by itself.
     public static let editorMode = AmpAddress(0x7F, 0x00, 0x00, 0x01)
 
-    /// 1 puts the amp in tuner mode, 0 takes it out. The amp repeats it back when it works. While a phone is
-    /// connected to the amp it seems to ignore us.
+    /// 1 puts the amp in tuner mode, 0 takes it out. The amp repeats it back when it works.
+    ///
+    /// NOTE: it needs the editor mode on. With a phone around we saw the amp ignore it even then, so for now we keep
+    /// asking.
     public static let tunerMode = AmpAddress(0x7F, 0x00, 0x00, 0x02)
 
     /// What the tuner of the amp hears. It can't be read, the amp sends it on its own while it's in tuner mode.
