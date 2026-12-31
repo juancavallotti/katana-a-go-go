@@ -6,17 +6,21 @@ struct AmpView: View {
 
     let presets: StoreOf<PresetsFeature>
     let sound: StoreOf<SoundFeature>
+    /// Without the handle, to leave more room for the pedals.
+    var isCompact = false
 
     private var mode: InstrumentMode { sound.sound?.mode ?? presets.mode ?? .guitar }
 
     var body: some View {
         VStack(spacing: 12) {
-            Artwork.ampHandle
-                .resizable()
-                .scaledToFit()
-                .frame(width: 260)
-                .shadow(color: .black.opacity(0.6), radius: 4, y: 4)
-                .accessibilityHidden(true)
+            if !isCompact {
+                Artwork.ampHandle
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 260)
+                    .shadow(color: .black.opacity(0.6), radius: 4, y: 4)
+                    .accessibilityHidden(true)
+            }
             HStack(spacing: 12) {
                 display
                 CabinetView(store: sound)
@@ -24,8 +28,8 @@ struct AmpView: View {
             panel
         }
         .padding(.horizontal, 32)
-        .padding(.top, 10)
-        .padding(.bottom, 24)
+        .padding(.top, isCompact ? 18 : 10)
+        .padding(.bottom, isCompact ? 18 : 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .texture(Artwork.ampCovering)
         .overlay { corners }

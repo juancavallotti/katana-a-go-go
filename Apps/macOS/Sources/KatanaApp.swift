@@ -21,7 +21,7 @@ struct KatanaApp: App {
             KatanaRootView(simulated: simulatedMode)
                 .frame(minWidth: 1240, minHeight: 700)
         }
-        .defaultSize(width: 1360, height: 820)
+        .defaultSize(width: 1440, height: 940)
         .commands {
             CommandMenu("Amp") {
                 Button("Pair over Bluetooth...") { bluetoothWindow.showWindow(nil) }

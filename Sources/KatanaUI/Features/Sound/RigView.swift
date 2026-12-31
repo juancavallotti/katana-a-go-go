@@ -2,18 +2,28 @@ import ComposableArchitecture
 import KatanaCore
 import SwiftUI
 
-/// The main screen, the amp in the top half and the pedals on the floor.
+/// The main screen, the amp on top and the pedals on the floor.
 struct RigView: View {
 
     let presets: StoreOf<PresetsFeature>
     let sound: StoreOf<SoundFeature>
 
+    private static let minHeight: CGFloat = 780
+
     var body: some View {
-        VStack(spacing: 0) {
-            AmpView(presets: presets, sound: sound)
-                .frame(maxHeight: .infinity)
-            PedalboardView(store: sound)
-                .frame(maxHeight: .infinity)
+        GeometryReader { geometry in
+            //when it doesn't fit we scroll, that's better than knobs too small to grab.
+            let height = max(geometry.size.height, Self.minHeight)
+            ScrollView(.vertical) {
+                VStack(spacing: 0) {
+                    AmpView(presets: presets, sound: sound, isCompact: height < 960)
+                        .frame(height: max(height * 0.38, 310))
+                    PedalboardsView(store: sound)
+                        .frame(maxHeight: .infinity)
+                }
+                .frame(height: height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
         .environment(\.colorScheme, .dark)
         .overlay {

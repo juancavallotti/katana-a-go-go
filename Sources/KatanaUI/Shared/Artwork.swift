@@ -20,6 +20,8 @@ enum Artwork {
     static let pedalBody = image("pedal-body")
     static let pedalBodyWide = image("pedal-body-wide")
     static let sliderCap = image("slider-cap")
+    /// Only the elbow, the tip is inside the pedal. The cable leaves by the bottom.
+    static let cablePlug = image("cable-plug")
     static let pedalKnob = image("pedal-knob")
     static let tunerMeter = image("tuner-meter")
     /// Without color, so it can be tinted with whatever it has to say.
