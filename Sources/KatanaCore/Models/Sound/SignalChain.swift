@@ -34,15 +34,24 @@ public enum SignalChain {
     }
 
     /// Nil when we don't know the order.
+    ///
+    /// NOTE: the noise suppressor is not on the chain screen of the BOSS app. We put it first, for now that's a guess.
     public static func stages(of sound: Sound) -> [Stage]? {
         switch (sound.mode, sound[chain]) {
         case (.bass, 7):
-            [.pedal(.compressor), .pedal(.mod), .pedal(.booster), .amp] + afterTheAmp
+            [.pedal(.noise), .pedal(.compressor), .pedal(.mod), .pedal(.booster)] + aroundTheAmp(sound) + afterTheAmp
         case (.bass, 8):
-            [.pedal(.compressor), .pedal(.booster), .amp, .pedal(.mod)] + afterTheAmp
+            [.pedal(.noise), .pedal(.compressor), .pedal(.booster)] + aroundTheAmp(sound) + [.pedal(.mod)] + afterTheAmp
         default:
             nil
         }
+    }
+
+    /// The BOSS app draws the amp and the EQs as one thing, each EQ says on which side it goes.
+    private static func aroundTheAmp(_ sound: Sound) -> [Stage] {
+        let eqs: [Pedal] = [.eq1, .eq2]
+        let isAfter: (Pedal) -> Bool = { $0.positionParameter.map { sound[$0] == 1 } ?? false }
+        return eqs.filter { !isAfter($0) }.map { .pedal($0) } + [.amp] + eqs.filter(isAfter).map { .pedal($0) }
     }
 
     private static let afterTheAmp: [Stage] = [

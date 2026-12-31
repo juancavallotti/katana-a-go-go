@@ -9,6 +9,9 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
     case delay1 = "Delay"
     case delay2 = "Delay 2"
     case reverb = "Reverb"
+    case eq1 = "EQ"
+    case eq2 = "EQ 2"
+    case noise = "Noise"
 
     public var id: Self { self }
 
@@ -21,20 +24,37 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
         self == .booster && mode == .bass ? "Drive" : rawValue
     }
 
-    public var switchParameter: SoundParameter {
-        let offset = switch self {
-        case .booster: 0
-        case .mod: 1
-        case .fx: 2
-        case .delay1: 3
-        case .delay2: 4
-        case .reverb: 5
-        case .compressor: 6
+    /// The EQs have way more than 4 knobs, so they come in a bigger box.
+    public var isWide: Bool { self == .eq1 || self == .eq2 }
+
+    /// The EQs can go right before the amp (0) or right after it (1).
+    public var positionParameter: SoundParameter? {
+        switch self {
+        case .eq1: SoundParameter(.eq1, 0, "Position", 0...1)
+        case .eq2: SoundParameter(.eq2, 0, "Position", 0...1)
+        default: nil
         }
-        return SoundParameter(.switches, offset, "On", 0...1)
     }
 
-    public var typeParameter: SoundParameter {
+    public var switchParameter: SoundParameter {
+        //the last three keep the switch next to their own settings.
+        let (block, offset): (SoundBlock, Int) = switch self {
+        case .booster: (.switches, 0)
+        case .mod: (.switches, 1)
+        case .fx: (.switches, 2)
+        case .delay1: (.switches, 3)
+        case .delay2: (.switches, 4)
+        case .reverb: (.switches, 5)
+        case .compressor: (.switches, 6)
+        case .eq1: (.eq1, 1)
+        case .eq2: (.eq2, 1)
+        case .noise: (.noise, 0)
+        }
+        return SoundParameter(block, offset, "On", 0...1)
+    }
+
+    /// Nil when there's only one kind.
+    public var typeParameter: SoundParameter? {
         switch self {
         case .compressor: SoundParameter(.compressor, 0, "Type", 0...1)
         case .booster: SoundParameter(.booster, 0, "Type", 0...35)
@@ -43,6 +63,9 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
         case .delay1: SoundParameter(.delay1, 0, "Type", 0...7)
         case .delay2: SoundParameter(.delay2, 0, "Type", 0...7)
         case .reverb: SoundParameter(.reverb, 0, "Type", 0...4)
+        case .eq1: SoundParameter(.eq1, 2, "Type", 0...1)
+        case .eq2: SoundParameter(.eq2, 2, "Type", 0...1)
+        case .noise: nil
         }
     }
 
@@ -74,6 +97,10 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
             return numbered(["Digital", "Pan", "Stereo", "Analog", "Tape Echo", "Reverse", "Modulate", "SDE-3000"])
         case .reverb:
             return numbered(["Plate", "Room", "Hall", "Spring", "Modulate"])
+        case .eq1, .eq2:
+            return numbered(["Parametric", "GE-10"])
+        case .noise:
+            return []
         }
     }
 
@@ -81,7 +108,7 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
     public func knobs(in sound: Sound) -> [SoundParameter] {
         switch self {
         case .compressor:
-            sound[typeParameter] == 0
+            type(in: sound) == 0
                 ? [
                     SoundParameter(.compressor, 2, "Sustain"),
                     SoundParameter(.compressor, 3, "Attack"),
@@ -102,9 +129,9 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
                 SoundParameter(.booster, 6, "Level"),
             ]
         case .mod:
-            ModEffect.knobs(for: sound[typeParameter], in: .mod)
+            ModEffect.knobs(for: type(in: sound), in: .mod)
         case .fx:
-            ModEffect.knobs(for: sound[typeParameter], in: .fx)
+            ModEffect.knobs(for: type(in: sound), in: .fx)
         case .delay1:
             delayKnobs(.delay1)
         case .delay2:
@@ -115,6 +142,44 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
                 SoundParameter(.reverb, 3, "Pre-delay", 0...500, style: .milliseconds, isWide: true),
                 SoundParameter(.reverb, 10, "Level"),
             ]
+        case .eq1:
+            hasSliders(in: sound) ? graphicKnobs(.graphic1) : parametricKnobs(.parametric1)
+        case .eq2:
+            hasSliders(in: sound) ? graphicKnobs(.graphic2) : parametricKnobs(.parametric2)
+        case .noise:
+            [SoundParameter(.noise, 1, "Threshold"), SoundParameter(.noise, 2, "Release")]
+        }
+    }
+
+    /// The graphic EQ is the only one that has sliders in place of knobs.
+    public func hasSliders(in sound: Sound) -> Bool {
+        isWide && type(in: sound) == 1
+    }
+
+    private func type(in sound: Sound) -> Int {
+        typeParameter.map { sound[$0] } ?? 0
+    }
+
+    //in the order we want to see them: two rows of six, the level at the end of the first one.
+    private func parametricKnobs(_ block: SoundBlock) -> [SoundParameter] {
+        [
+            SoundParameter(block, 0, "Low Cut", 0...17, style: .lowCut),
+            SoundParameter(block, 1, "Low", 0...40, style: .centered(at: 20)),
+            SoundParameter(block, 4, "Low Mid", 0...40, style: .centered(at: 20)),
+            SoundParameter(block, 2, "LM Freq", 0...27, style: .frequency),
+            SoundParameter(block, 3, "LM Q", 0...5, style: .bandWidth),
+            SoundParameter(block, 10, "Level", 0...40, style: .centered(at: 20)),
+            SoundParameter(block, 9, "High Cut", 0...14, style: .highCut),
+            SoundParameter(block, 8, "High", 0...40, style: .centered(at: 20)),
+            SoundParameter(block, 7, "High Mid", 0...40, style: .centered(at: 20)),
+            SoundParameter(block, 5, "HM Freq", 0...27, style: .frequency),
+            SoundParameter(block, 6, "HM Q", 0...5, style: .bandWidth),
+        ]
+    }
+
+    private func graphicKnobs(_ block: SoundBlock) -> [SoundParameter] {
+        ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k", "Level"].enumerated().map {
+            SoundParameter(block, $0.offset, $0.element, 0...48, style: .halfDecibels(center: 24))
         }
     }
 

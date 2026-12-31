@@ -14,12 +14,22 @@ struct SignalChainTests {
     @Test func bassChainsMoveTheModAroundTheAmp() throws {
 
         let first = try #require(SignalChain.stages(of: sound(.bass, chain: 7)))
-        #expect(first.prefix(4) == [.pedal(.compressor), .pedal(.mod), .pedal(.booster), .amp])
+        #expect(first.prefix(7) == [.pedal(.noise), .pedal(.compressor), .pedal(.mod), .pedal(.booster), .pedal(.eq1), .pedal(.eq2), .amp])
 
         let second = try #require(SignalChain.stages(of: sound(.bass, chain: 8)))
-        #expect(second.prefix(4) == [.pedal(.compressor), .pedal(.booster), .amp, .pedal(.mod)])
+        #expect(second.prefix(7) == [.pedal(.noise), .pedal(.compressor), .pedal(.booster), .pedal(.eq1), .pedal(.eq2), .amp, .pedal(.mod)])
 
         #expect(first.suffix(4) == second.suffix(4))
+    }
+
+    @Test func theEQsGoOnEitherSideOfTheAmp() throws {
+
+        var bass = sound(.bass, chain: 7)
+        bass[Pedal.eq1.positionParameter!] = 1
+        let stages = try #require(SignalChain.stages(of: bass))
+        let amp = try #require(stages.firstIndex(of: .amp))
+        #expect(stages[amp - 1] == .pedal(.eq2))
+        #expect(stages[amp + 1] == .pedal(.eq1))
     }
 
     @Test func noPedalGetsLostInAChain() throws {
