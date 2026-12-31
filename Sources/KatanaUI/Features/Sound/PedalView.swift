@@ -9,6 +9,7 @@ struct PedalView: View {
     let onChange: (SoundParameter, Int) -> Void
 
     private var height: CGFloat { width / Artwork.pedalBodyRatio }
+    private var name: String { pedal.name(in: sound.mode) }
     private var isOn: Bool { sound[pedal.switchParameter] == 1 }
 
     var body: some View {
@@ -59,7 +60,7 @@ struct PedalView: View {
                 get: { sound[pedal.typeParameter] },
                 set: { onChange(pedal.typeParameter, $0) }
             )) {
-                ForEach(pedal.types, id: \.value) { Text($0.name).tag($0.value) }
+                ForEach(pedal.types(for: sound.mode), id: \.value) { Text($0.name).tag($0.value) }
             }
             .pickerStyle(.inline)
             .labelsHidden()
@@ -68,7 +69,7 @@ struct PedalView: View {
         .buttonStyle(.plain)
         .font(.system(size: max(width * 0.08, 11), weight: .medium))
         .lineLimit(1)
-        .accessibilityLabel("\(pedal.name) type")
+        .accessibilityLabel("\(name) type")
     }
 
     /// The whole rubber part is the switch, just like the real ones.
@@ -76,20 +77,20 @@ struct PedalView: View {
         Button {
             onChange(pedal.switchParameter, isOn ? 0 : 1)
         } label: {
-            Text(pedal.name.uppercased())
+            Text(name.uppercased())
                 .font(.system(size: width * 0.115, weight: .heavy))
                 .opacity(isOn ? 1 : 0.5)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(pedal.name)
+        .accessibilityLabel(name)
         .accessibilityValue(isOn ? "On" : "Off")
     }
 
     private var typeName: String {
         let type = sound[pedal.typeParameter]
-        return pedal.types.first { $0.value == type }?.name ?? "Type \(type)"
+        return pedal.types(for: sound.mode).first { $0.value == type }?.name ?? "Type \(type)"
     }
 }
 
@@ -119,6 +120,7 @@ private extension Pedal {
     /// The picture of the pedal is gray, this is what paints it.
     var color: Color {
         switch self {
+        case .compressor: Color(red: 0.45, green: 0.50, blue: 0.95)
         case .booster: Color(red: 0.95, green: 0.55, blue: 0.15)
         case .mod: Color(red: 0.35, green: 0.60, blue: 0.95)
         case .fx: Color(red: 0.70, green: 0.45, blue: 0.90)

@@ -10,17 +10,19 @@ struct AmpClient: Sendable {
 
     enum Source: Equatable, Sendable {
         case hardware
-        case simulated
+        case simulated(InstrumentMode)
     }
 
     /// Returns the name of the amp we got connected to. If there was another connection, it gets closed first.
     var connect: @Sendable (Source) async throws -> String
     var disconnect: @Sendable () async -> Void
+    /// Is there an amp plugged in? This doesn't talk to it.
+    var isPluggedIn: @Sendable () -> Bool = { false }
     /// Everything the amp says, it finishes when the amp goes away.
     var messages: @Sendable () async -> AsyncStream<RolandMessage> = { .finished }
 
     var currentSlot: @Sendable () async throws -> PresetSlot?
-    var presetName: @Sendable (PresetSlot) async throws -> String
+    var presetName: @Sendable (PresetSlot, InstrumentMode) async throws -> String
     /// Returns when the amp confirms the change.
     var loadPreset: @Sendable (PresetSlot) async throws -> Void
 
@@ -37,9 +39,10 @@ extension AmpClient: DependencyKey {
         return AmpClient(
             connect: { try await session.connect(to: $0) },
             disconnect: { await session.disconnect() },
+            isPluggedIn: { !MIDIPort.katanas().isEmpty },
             messages: { await session.messages() },
             currentSlot: { try await session.current().currentSlot() },
-            presetName: { try await session.current().name(of: $0) },
+            presetName: { try await session.current().name(of: $0, in: $1) },
             loadPreset: { try await session.current().load($0) },
             activeSound: { try await session.current().activeSound() },
             setParameter: { try await session.current().set($0, to: $1) }
@@ -66,7 +69,7 @@ private actor AmpSession {
 
         let transport: any AmpTransport = switch source {
         case .hardware: try CoreMIDITransport.firstKatana()
-        case .simulated: SimulatedAmp()
+        case let .simulated(mode): SimulatedAmp(mode: mode)
         }
 
         let ret = KatanaClient(transport: transport)

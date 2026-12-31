@@ -7,6 +7,8 @@ struct AmpView: View {
     let presets: StoreOf<PresetsFeature>
     let sound: StoreOf<SoundFeature>
 
+    private var mode: InstrumentMode { sound.sound?.mode ?? presets.mode ?? .guitar }
+
     var body: some View {
         VStack(spacing: 12) {
             Artwork.ampHandle
@@ -66,27 +68,28 @@ struct AmpView: View {
                 .frame(width: 44)
                 .accessibilityHidden(true)
 
-            ForEach(AmpPanel.knobs, id: \.self) { parameter in
+            ForEach(AmpPanel.knobs(for: mode), id: \.self) { parameter in
                 Knob(
                     parameter: parameter,
                     value: sound.sound?[parameter] ?? 0,
                     image: Artwork.ampKnob,
-                    size: 68,
+                    size: mode == .bass ? 56 : 68,
                     onChange: { sound.send(.changed(parameter, $0)) }
                 )
                 .frame(maxWidth: .infinity)
             }
 
-            variationSwitch
+            if mode == .guitar { variationSwitch }
 
             VStack(alignment: .leading, spacing: 10) {
                 Picker("Amp type", selection: Binding(
                     get: { sound.sound?[AmpPanel.type] ?? 0 },
                     set: { sound.send(.changed(AmpPanel.type, $0)) }
                 )) {
-                    ForEach(Array(AmpPanel.type.range), id: \.self) { Text("Type \($0 + 1)").tag($0) }
+                    ForEach(AmpPanel.types(for: mode), id: \.value) { Text($0.name).tag($0.value) }
                 }
                 .labelsHidden()
+                if mode == .bass { shapePicker }
                 Button("Undo changes") { presets.send(.reloadTapped) }
                     .disabled(!sound.isEdited)
             }
@@ -98,6 +101,17 @@ struct AmpView: View {
         .texture(Artwork.ampPanel)
         .clipShape(.rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.2)) }
+    }
+
+    private var shapePicker: some View {
+        Picker("Shape", selection: Binding(
+            get: { sound.sound?[AmpPanel.shape] ?? 0 },
+            set: { sound.send(.changed(AmpPanel.shape, $0)) }
+        )) {
+            Text("No shape").tag(0)
+            ForEach(1...AmpPanel.shape.range.upperBound, id: \.self) { Text("Shape \($0)").tag($0) }
+        }
+        .labelsHidden()
     }
 
     private var variationSwitch: some View {

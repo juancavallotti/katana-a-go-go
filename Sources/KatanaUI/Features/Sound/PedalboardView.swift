@@ -8,11 +8,13 @@ struct PedalboardView: View {
 
     private static let spacing: CGFloat = 14
 
+    private var mode: InstrumentMode { store.sound?.mode ?? .guitar }
+
     var body: some View {
         GeometryReader { geometry in
             ScrollView(.horizontal) {
                 HStack(spacing: Self.spacing) {
-                    ForEach(Pedal.allCases) { pedal in
+                    ForEach(Pedal.board(for: mode)) { pedal in
                         PedalView(
                             pedal: pedal,
                             sound: store.sound ?? Sound(),
@@ -32,9 +34,9 @@ struct PedalboardView: View {
 
     /// As big as they fit, but never so small that the knobs are hard to grab. On a small screen they scroll.
     private func pedalWidth(in size: CGSize) -> CGFloat {
-        let count = CGFloat(Pedal.allCases.count)
+        let count = CGFloat(Pedal.board(for: mode).count)
         let byWidth = (size.width - Self.spacing * (count + 1)) / count
         let byHeight = (size.height - Self.spacing * 2) * Artwork.pedalBodyRatio
-        return min(max(min(byWidth, byHeight), 130), 240)
+        return min(max(min(byWidth, byHeight), 120), 240)
     }
 }

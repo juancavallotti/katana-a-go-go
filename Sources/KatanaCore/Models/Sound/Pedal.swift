@@ -1,6 +1,8 @@
 /// The effects, as if each one was a pedal on the floor.
 public enum Pedal: String, CaseIterable, Identifiable, Sendable {
 
+    //only for bass, on guitar the compressor is one of the MOD effects.
+    case compressor = "Comp"
     case booster = "Booster"
     case mod = "Mod"
     case fx = "FX"
@@ -10,9 +12,15 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
 
     public var id: Self { self }
 
-    public var name: String { rawValue }
+    /// The pedals each mode has, in the order they go on the floor.
+    public static func board(for mode: InstrumentMode) -> [Pedal] {
+        allCases.filter { $0 != .compressor || mode == .bass }
+    }
 
-    /// NOTE: nobody has confirmed the order of the switches on a Katana:GO, it's inferred from a bigger Katana.
+    public func name(in mode: InstrumentMode) -> String {
+        self == .booster && mode == .bass ? "Drive" : rawValue
+    }
+
     public var switchParameter: SoundParameter {
         let offset = switch self {
         case .booster: 0
@@ -21,13 +29,15 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
         case .delay1: 3
         case .delay2: 4
         case .reverb: 5
+        case .compressor: 6
         }
         return SoundParameter(.switches, offset, "On", 0...1)
     }
 
     public var typeParameter: SoundParameter {
         switch self {
-        case .booster: SoundParameter(.booster, 0, "Type", 0...30, style: .number)
+        case .compressor: SoundParameter(.compressor, 0, "Type", 0...1)
+        case .booster: SoundParameter(.booster, 0, "Type", 0...35)
         case .mod: SoundParameter(.modType, 0, "Type", 0...33)
         case .fx: SoundParameter(.fxType, 0, "Type", 0...33)
         case .delay1: SoundParameter(.delay1, 0, "Type", 0...7)
@@ -37,13 +47,19 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// The types to choose from, as the value the amp uses and a name.
-    public var types: [(value: Int, name: String)] {
+    public func types(for mode: InstrumentMode) -> [(value: Int, name: String)] {
         switch self {
         case .booster:
-            //the 31 drives have proper names, we just don't know them yet.
-            typeParameter.range.map { ($0, "Drive \($0 + 1)") }
+            //they have proper names, but we don't know which number is which yet.
+            //the manual lists 23 for guitar and 13 for bass, and the presets on a real amp agree with that split.
+            switch mode {
+            case .guitar: (0...22).map { ($0, "Booster \($0 + 1)") }
+            case .bass: (23...35).map { ($0, "Drive \($0 - 22)") }
+            }
+        case .compressor:
+            numbered(["Compressor", "Limiter"])
         case .mod, .fx:
-            ModEffect.all.map { ($0.type, $0.name) }
+            ModEffect.available(in: mode).map { ($0.type, $0.name) }
         case .delay1, .delay2:
             numbered(["Digital", "Pan", "Stereo", "Analog", "Tape Echo", "Reverse", "Modulate", "SDE-3000"])
         case .reverb:
@@ -54,6 +70,20 @@ public enum Pedal: String, CaseIterable, Identifiable, Sendable {
     /// The knobs change with the type of effect, that's why we need the sound here.
     public func knobs(in sound: Sound) -> [SoundParameter] {
         switch self {
+        case .compressor:
+            sound[typeParameter] == 0
+                ? [
+                    SoundParameter(.compressor, 2, "Sustain"),
+                    SoundParameter(.compressor, 3, "Attack"),
+                    SoundParameter(.compressor, 4, "Tone", style: .centered(at: 50)),
+                    SoundParameter(.compressor, 5, "Level"),
+                ]
+                : [
+                    SoundParameter(.compressor, 7, "Attack"),
+                    SoundParameter(.compressor, 8, "Threshold"),
+                    SoundParameter(.compressor, 10, "Release"),
+                    SoundParameter(.compressor, 11, "Level"),
+                ]
         case .booster:
             [
                 SoundParameter(.booster, 1, "Drive", 0...120),

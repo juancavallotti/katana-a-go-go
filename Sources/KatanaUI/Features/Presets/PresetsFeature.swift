@@ -17,6 +17,8 @@ struct PresetsFeature {
     @ObservableState
     struct State: Equatable {
 
+        /// Guitar or bass, nil until we know. Each one has its own presets and favorites.
+        var mode: InstrumentMode?
         var presets = IdentifiedArray(uniqueElements: PresetSlot.all.map { Preset(slot: $0) })
         var current: PresetSlot?
         /// The one we asked for while the amp makes up its mind.
@@ -34,12 +36,14 @@ struct PresetsFeature {
             showsOnlyFavorites ? presets.filter { isFavorite($0.slot) } : Array(presets)
         }
 
-        func isFavorite(_ slot: PresetSlot) -> Bool { favorites.contains(slot.index) }
+        func isFavorite(_ slot: PresetSlot) -> Bool { favorites.contains(memory(of: slot)) }
+
+        func memory(of slot: PresetSlot) -> Int { (mode ?? .guitar).memory(of: slot) }
     }
 
     enum Action: BindableAction, Equatable {
         case binding(BindingAction<State>)
-        case ampConnected
+        case ampFound(InstrumentMode)
         case ampLeft
         case nameRead(PresetSlot, String)
         case ampIsOn(PresetSlot?)
@@ -63,11 +67,15 @@ struct PresetsFeature {
             case .binding:
                 return .none
 
-            case .ampConnected:
+            case let .ampFound(mode):
+                state.mode = mode
                 state.problem = nil
-                return .merge(readCurrent(), readNames())
+                return .merge(readCurrent(), readNames(in: mode))
 
             case .ampLeft:
+                //whatever comes back may be in the other mode, so the names go too.
+                state.presets = State().presets
+                state.mode = nil
                 state.current = nil
                 state.loading = nil
                 return .merge(.cancel(id: CancelID.names), .cancel(id: CancelID.load))
@@ -97,8 +105,9 @@ struct PresetsFeature {
                 return step(by: -1, &state)
 
             case let .favoriteTapped(slot):
+                let memory = state.memory(of: slot)
                 state.$favorites.withLock { favorites in
-                    if favorites.remove(slot.index) == nil { favorites.insert(slot.index) }
+                    if favorites.remove(memory) == nil { favorites.insert(memory) }
                 }
                 return .none
 
@@ -155,13 +164,13 @@ struct PresetsFeature {
         }
     }
 
-    private func readNames() -> Effect<Action> {
+    private func readNames(in mode: InstrumentMode) -> Effect<Action> {
         .run { send in
             var missing = PresetSlot.all
             //the amp ignores us for a while if somebody changes the preset, so what we miss gets a second chance.
             for _ in 0..<2 {
                 for slot in missing {
-                    guard let name = try? await ampClient.presetName(slot) else { continue }
+                    guard let name = try? await ampClient.presetName(slot, mode) else { continue }
                     await send(.nameRead(slot, name))
                     missing.removeAll { $0 == slot }
                 }

@@ -8,6 +8,8 @@ public struct SoundParameter: Hashable, Sendable {
         case milliseconds
         /// Reverb time, the amp counts tenths of a second starting at 0.1.
         case tenthsOfSecond
+        /// The amp stores a position in the list of standard frequencies.
+        case frequency
         /// For lists we show from 1, like people count.
         case number
     }
@@ -40,6 +42,12 @@ public struct SoundParameter: Hashable, Sendable {
     /// The address on the sound that's playing. We never write anywhere else.
     public var address: AmpAddress { block.address().advanced(by: offset) }
 
+    static let frequencies = [
+        "20 Hz", "25 Hz", "31.5 Hz", "40 Hz", "50 Hz", "63 Hz", "80 Hz", "100 Hz", "125 Hz", "160 Hz",
+        "200 Hz", "250 Hz", "315 Hz", "400 Hz", "500 Hz", "630 Hz", "800 Hz", "1 kHz", "1.25 kHz", "1.6 kHz",
+        "2 kHz", "2.5 kHz", "3.15 kHz", "4 kHz", "5 kHz", "6.3 kHz", "8 kHz", "10 kHz",
+    ]
+
     var width: Int { isWide ? 4 : 1 }
 
     public func clamp(_ value: Int) -> Int {
@@ -65,6 +73,8 @@ public struct SoundParameter: Hashable, Sendable {
             return "\(value) ms"
         case .tenthsOfSecond:
             return "\((value + 1) / 10).\((value + 1) % 10) s"
+        case .frequency:
+            return Self.frequencies[min(max(value, 0), Self.frequencies.count - 1)]
         case .number:
             return "\(value + 1)"
         }

@@ -9,9 +9,9 @@ public struct KatanaRootView: View {
 
     private let firstSource: AmpClient.Source
 
-    /// With `simulated` on we start with the amp that lives in memory, good for working on the app away from the real one.
-    public init(simulated: Bool = false) {
-        firstSource = simulated ? .simulated : .hardware
+    /// Give it a simulated mode to start with the amp that lives in memory, good for working on the app away from the real one.
+    public init(simulated mode: InstrumentMode? = nil) {
+        firstSource = mode.map { .simulated($0) } ?? .hardware
     }
 
     public var body: some View {
@@ -34,11 +34,11 @@ public struct KatanaRootView: View {
             ContentUnavailableView {
                 Label("No amp", systemImage: "cable.connector.slash")
             } description: {
-                Text(reason ?? "Plug in the Katana:GO with a USB-C cable.")
+                Text("\(reason ?? "Plug in the Katana:GO with a USB-C cable.")\nI'll connect as soon as I see it.")
             } actions: {
-                Button("Try again") { store.send(.connectTapped(.hardware)) }
+                Button("Connect now") { store.send(.connectTapped(.hardware)) }
                     .buttonStyle(.borderedProminent)
-                Button("Use the simulated amp") { store.send(.connectTapped(.simulated)) }
+                Button("Use the simulated amp") { store.send(.connectTapped(.simulated(.guitar))) }
             }
         case .connected:
             RigView(
@@ -57,7 +57,8 @@ private struct ConnectionMenu: ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("Connect to the Katana") { store.send(.connectTapped(.hardware)) }
-                Button("Use the simulated amp") { store.send(.connectTapped(.simulated)) }
+                Button("Use the simulated guitar amp") { store.send(.connectTapped(.simulated(.guitar))) }
+                Button("Use the simulated bass amp") { store.send(.connectTapped(.simulated(.bass))) }
                 Divider()
                 Button("Disconnect") { store.send(.disconnectTapped) }
                     .disabled(!store.isConnected)

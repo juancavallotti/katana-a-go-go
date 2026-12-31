@@ -22,6 +22,9 @@ public struct Sound: Equatable, Sendable {
         }
     }
 
+    /// The amp doesn't tell us the mode, but the type of amp gives it away.
+    public var mode: InstrumentMode { InstrumentMode(ampType: self[AmpPanel.type]) }
+
     public var name: String {
         let characters = bytes(of: .name).dropFirst(AmpMemoryMap.nameHeaderLength).filter { (0x20..<0x7F).contains($0) }
         return String(decoding: characters, as: UTF8.self).trimmingCharacters(in: .whitespaces)
