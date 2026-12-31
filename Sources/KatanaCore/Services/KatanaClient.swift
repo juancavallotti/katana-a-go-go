@@ -52,23 +52,23 @@ public actor KatanaClient {
     private var assembler = SysExAssembler()
     private var listening: Task<Void, Never>?
     private var isClosed = false
-    private var saidHello = false
+    private(set) var isLookOnly: Bool
     private var pending: PendingRead?
     private var lastReadId = 0
     private var lastRead: Task<Void, Never>?
     private var queuedChanges: [(address: AmpAddress, bytes: [UInt8])] = []
     private var sendingChanges: Task<Void, Never>?
 
-    public init(transport: any AmpTransport, timing: Timing = Timing()) {
+    /// With `lookOnly` on we never write to the amp, not even to say hello, until somebody calls `unlock()`.
+    public init(transport: any AmpTransport, timing: Timing = Timing(), lookOnly: Bool = false) {
+        self.isLookOnly = lookOnly
         self.transport = transport
         self.timing = timing
         //if nobody is listening we don't want this growing forever.
         (messages, messagesContinuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(256))
     }
 
-    /// Starts listening and says hello. Without the hello we don't write a single byte to the amp, that's meant for
-    /// a first look at an amp we don't know.
-    public func connect(sayingHello: Bool = true) throws {
+    public func connect() throws {
 
         guard listening == nil else { return }
 
@@ -79,9 +79,18 @@ public actor KatanaClient {
             await self?.finish()
         }
 
-        guard sayingHello else { return }
+        if !isLookOnly { try sayHello() }
+    }
+
+    /// From here on we can change things on the amp.
+    public func unlock() throws {
+        guard isLookOnly else { return }
+        isLookOnly = false
+        try sayHello()
+    }
+
+    private func sayHello() throws {
         try write([1], to: AmpMemoryMap.editorMode)
-        saidHello = true
     }
 
     public func disconnect() {
@@ -89,7 +98,8 @@ public actor KatanaClient {
         guard !isClosed else { return }
 
         //if the cable is already out this fails, and that's fine because we are leaving anyway.
-        if saidHello { try? write([0], to: AmpMemoryMap.editorMode) }
+        //and in look only mode there was no hello, so there is no goodbye either.
+        try? write([0], to: AmpMemoryMap.editorMode)
         transport.close()
         finish()
     }
@@ -118,6 +128,7 @@ public actor KatanaClient {
     public func write(_ bytes: [UInt8], to address: AmpAddress) throws {
 
         guard !isClosed else { throw KatanaError.disconnected }
+        guard !isLookOnly else { throw KatanaError.lookOnly }
 
         //until we have a backup feature, there is no way to write on top of the saved presets.
         let lastAddress = address.advanced(by: max(bytes.count - 1, 0))

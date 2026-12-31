@@ -32,21 +32,22 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
     private var readsToIgnore = 0
     private var received: [RolandMessage] = []
 
-    public init(presetNames: [String] = SimulatedAmp.samplePresetNames, quirks: Quirks = Quirks()) {
+    private let mode: InstrumentMode
 
+    public init(mode: InstrumentMode = .guitar, quirks: Quirks = Quirks()) {
+
+        self.mode = mode
         self.quirks = quirks
         (incoming, continuation) = AsyncStream.makeStream()
 
-        for (slot, name) in zip(PresetSlot.all, presetNames) {
-            let padded = name.padding(toLength: AmpMemoryMap.nameLength, withPad: " ", startingAt: 0)
-            let nameAddress = AmpMemoryMap.savedSound(slot).advanced(by: AmpMemoryMap.nameHeaderLength)
-            store(Array(padded.utf8), at: nameAddress)
-            storeSampleSettings(for: slot)
-
-            //the bass side only has names for now.
-            let bassName = "Bass \(slot.label)".padding(toLength: AmpMemoryMap.nameLength, withPad: " ", startingAt: 0)
-            let bassAddress = AmpMemoryMap.savedSound(slot, in: .bass).advanced(by: AmpMemoryMap.nameHeaderLength)
-            store(Array(bassName.utf8), at: bassAddress)
+        //just like the real one, both sets of memories are always there no matter the mode.
+        for mode in InstrumentMode.allCases {
+            for (slot, name) in zip(PresetSlot.all, Self.samplePresetNames(for: mode)) {
+                let padded = name.padding(toLength: AmpMemoryMap.nameLength, withPad: " ", startingAt: 0)
+                let address = AmpMemoryMap.savedSound(slot, in: mode).advanced(by: AmpMemoryMap.nameHeaderLength)
+                store(Array(padded.utf8), at: address)
+                storeSampleSettings(for: slot, in: mode)
+            }
         }
         copyToActiveSound(PresetSlot.all[0])
     }
@@ -109,25 +110,28 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
 
     private func copyToActiveSound(_ slot: PresetSlot) {
         for block in SoundBlock.allCases {
-            store(fetch(block.address(in: AmpMemoryMap.savedSound(slot)), block.length), at: block.address())
+            store(fetch(block.address(in: AmpMemoryMap.savedSound(slot, in: mode)), block.length), at: block.address())
         }
     }
 
     /// Settings that look different on each preset, so it's easy to see on screen that something changed.
-    private func storeSampleSettings(for slot: PresetSlot) {
+    private func storeSampleSettings(for slot: PresetSlot, in mode: InstrumentMode) {
 
         var sound = Sound()
         let index = slot.index
 
-        for (offset, knob) in AmpPanel.knobs.enumerated() {
-            sound[knob] = 30 + (index * 17 + offset * 23) % 60
+        for (offset, knob) in AmpPanel.knobs(for: mode).enumerated() {
+            let share = 30 + (index * 17 + offset * 23) % 60
+            sound[knob] = knob.range.upperBound * share / 100
         }
-        sound[AmpPanel.type] = index % 5
+        let ampTypes = AmpPanel.types(for: mode)
+        sound[AmpPanel.type] = ampTypes[index % ampTypes.count].value
         sound[AmpPanel.variation] = index % 2
 
-        for (offset, pedal) in Pedal.allCases.enumerated() {
+        for (offset, pedal) in Pedal.board(for: mode).enumerated() {
             sound[pedal.switchParameter] = (index + offset) % 3 == 0 ? 1 : 0
-            sound[pedal.typeParameter] = (index + offset * 2) % 5
+            let types = pedal.types(for: mode)
+            sound[pedal.typeParameter] = types[(index + offset * 2) % types.count].value
             for (position, knob) in pedal.knobs(in: sound).enumerated() {
                 let share = 25 + (index * 13 + position * 31) % 60
                 sound[knob] = knob.range.lowerBound + (knob.range.upperBound - knob.range.lowerBound) * share / 100
@@ -135,7 +139,7 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
         }
 
         for block in SoundBlock.allCases where block != .name {
-            store(sound.bytes(of: block), at: block.address(in: AmpMemoryMap.savedSound(slot)))
+            store(sound.bytes(of: block), at: block.address(in: AmpMemoryMap.savedSound(slot, in: mode)))
         }
     }
 
@@ -152,7 +156,14 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
 
 extension SimulatedAmp {
 
-    //these are made up, we'll know the real factory names once we read them from an amp.
+    public static func samplePresetNames(for mode: InstrumentMode) -> [String] {
+        switch mode {
+        case .guitar: samplePresetNames
+        case .bass: PresetSlot.all.map { "Bass \($0.label)" }
+        }
+    }
+
+    //these are made up, so nobody confuses the simulated amp with a real one.
     public static let samplePresetNames = [
         "Sunday Clean", "Glass Chorus", "Warm Jazz",
         "Edge of Breakup", "Tweed Crunch", "Texas Shuffle",

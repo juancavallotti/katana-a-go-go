@@ -12,12 +12,14 @@ struct AppFeatureTests {
 
         let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
             $0.ampClient = .liveValue
+            //this one never moves, so nobody looks again in the middle of the test.
+            $0.continuousClock = TestClock()
         }
         //here we care about where we end up, the other tests look at the steps.
         store.exhaustivity = .off
         store.timeout = .seconds(5)
 
-        await store.send(.connectTapped(.simulated))
+        await store.send(.connectTapped(.simulated(.guitar)))
         await store.receive(.connected(ampName: "Simulated Katana"))
 
         let last = PresetSlot.all[29]
@@ -48,15 +50,29 @@ struct AppFeatureTests {
     @Test func explainsWhenThereIsNoAmp() async {
 
         let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
-            $0.ampClient.connect = { _ in throw CoreMIDITransport.Failure.ampNotFound }
+            $0.continuousClock = TestClock()
+            $0.ampClient.isPluggedIn = { false }
+            $0.ampClient.disconnect = {}
+            $0.ampClient.connect = { _, _ in throw CoreMIDITransport.Failure.ampNotFound }
         }
 
-        await store.send(.connectTapped(.hardware)) { $0.connection = .connecting }
+        await store.send(.connectTapped(.hardware)) {
+            $0.connection = .connecting
+            $0.source = .hardware
+        }
         await store.receive(.presets(.ampLeft))
         await store.receive(.sound(.ampLeft))
         await store.receive(.connectionFailed(CoreMIDITransport.Failure.ampNotFound.localizedDescription)) {
             $0.connection = .disconnected(reason: "I can't find the Katana. Is it on and plugged in, or paired over Bluetooth?")
         }
+
+        //it keeps waiting for the amp until we tell it not to.
+        await store.send(.disconnectTapped) {
+            $0.connection = .disconnected(reason: nil)
+            $0.source = nil
+        }
+        await store.receive(.presets(.ampLeft))
+        await store.receive(.sound(.ampLeft))
     }
 
     @Test func followsThePresetButtonsOnTheAmp() async {
@@ -67,5 +83,85 @@ struct AppFeatureTests {
         await store.receive(.presets(.ampIsOn(PresetSlot.all[6]))) {
             $0.presets.current = PresetSlot.all[6]
         }
+    }
+
+    @Test func bassModeShowsTheBassPresets() async {
+
+        let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
+            $0.ampClient = .liveValue
+            //this one never moves, so nobody looks again in the middle of the test.
+            $0.continuousClock = TestClock()
+        }
+        store.exhaustivity = .off
+        store.timeout = .seconds(5)
+
+        await store.send(.connectTapped(.simulated(.bass)))
+        await store.receive(.presets(.ampFound(.bass)))
+        await store.receive(.presets(.nameRead(PresetSlot.all[29], "Bass 10-C")))
+        #expect(store.state.sound.sound?.mode == .bass)
+
+        await store.send(.disconnectTapped)
+        await store.finish()
+    }
+
+    /// Going from guitar to bass is turning the amp off and on, nobody should have to press connect after that.
+    @Test func connectsAgainWhenTheAmpComesBack() async {
+
+        let clock = TestClock()
+        let isPluggedIn = LockIsolated(false)
+        let store = TestStore(initialState: AppFeature.State(connection: .connected(ampName: "KATANA:GO"), source: .hardware)) {
+            AppFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+            $0.ampClient.isPluggedIn = { isPluggedIn.value }
+            $0.ampClient.connect = { _, _ in try await Task.never() }
+            $0.ampClient.disconnect = {}
+        }
+        store.exhaustivity = .off
+
+        await store.send(.ampLeft)
+        await clock.advance(by: .seconds(5))
+        #expect(store.state.connection == .disconnected(reason: "The amp got disconnected."))
+
+        isPluggedIn.setValue(true)
+        await clock.advance(by: .seconds(2))
+        await store.receive(.connectTapped(.hardware))
+        #expect(store.state.connection == .connecting)
+
+        await store.send(.disconnectTapped)
+        await store.finish()
+    }
+
+    @Test func aRealAmpStartsLocked() async {
+
+        let wasLookOnly = LockIsolated<Bool?>(nil)
+        let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
+            $0.continuousClock = TestClock()
+            $0.defaultAppStorage = .inMemory
+            $0.ampClient.connect = { _, lookOnly in
+                wasLookOnly.setValue(lookOnly)
+                return "KATANA:GO"
+            }
+            $0.ampClient.messages = { AsyncStream { _ in } }
+            $0.ampClient.activeSound = { try await Task.never() }
+            $0.ampClient.unlock = {}
+            $0.ampClient.disconnect = {}
+        }
+        store.exhaustivity = .off
+
+        await store.send(.connectTapped(.hardware))
+        await store.receive(.connected(ampName: "KATANA:GO"))
+        #expect(wasLookOnly.value == true)
+
+        //with the lock on, asking for a preset does nothing. If it tried, the test would fail because loadPreset is not faked.
+        await store.send(.presets(.presetTapped(PresetSlot.all[3])))
+        #expect(store.state.presets.loading == nil)
+
+        await store.send(.unlockTapped)
+        #expect(!store.state.isLookOnly)
+        #expect(!store.state.sound.isLookOnly)
+
+        await store.send(.disconnectTapped)
+        await store.finish()
     }
 }

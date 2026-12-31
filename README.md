@@ -23,7 +23,7 @@ swift run katana-probe
 cd Apps/macOS && xcodegen && open Katana.xcodeproj
 ```
 
-No amp around? Pick "Use the simulated amp" in the app, or start it with `--simulated`.
+No amp around? Pick "Use the simulated amp" in the app, or start it with `--simulated` or `--simulated-bass`.
 
 **Close Boss Tone Studio before connecting**, and back up your presets with it first. The app never writes to your saved presets, but this protocol is not official and it's better to be safe.
 

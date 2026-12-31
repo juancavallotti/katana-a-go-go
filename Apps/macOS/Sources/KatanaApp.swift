@@ -1,4 +1,5 @@
 import CoreAudioKit
+import KatanaCore
 import KatanaUI
 import SwiftUI
 
@@ -8,10 +9,17 @@ struct KatanaApp: App {
     //macOS brings its own window to pair midi devices, so we don't have to build one.
     @State private var bluetoothWindow = CABTLEMIDIWindowController()
 
+    /// --simulated or --simulated-bass
+    private var simulatedMode: InstrumentMode? {
+        let arguments = CommandLine.arguments
+        if arguments.contains("--simulated-bass") { return .bass }
+        return arguments.contains("--simulated") ? .guitar : nil
+    }
+
     var body: some Scene {
         Window("Katana a Go Go", id: "main") {
-            KatanaRootView(simulated: CommandLine.arguments.contains("--simulated"))
-                .frame(minWidth: 1180, minHeight: 700)
+            KatanaRootView(simulated: simulatedMode)
+                .frame(minWidth: 1240, minHeight: 700)
         }
         .defaultSize(width: 1360, height: 820)
         .commands {
