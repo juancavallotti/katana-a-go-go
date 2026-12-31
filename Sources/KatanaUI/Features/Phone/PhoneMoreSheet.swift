@@ -51,10 +51,13 @@ struct PhoneMoreSheet: View {
                     Image(systemName: "speaker.wave.3.fill")
                 }
             }
+            if let problem = monitor.problem {
+                Label(problem, systemImage: "exclamationmark.triangle").font(.subheadline)
+            }
         } header: {
             Text("Sound")
         } footer: {
-            Text(monitor.problem ?? speakerNote)
+            Text(speakerNote)
         }
     }
 

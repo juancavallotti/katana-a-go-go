@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import KatanaCore
+import KatanaMIDI
 import SwiftUI
 
 /// The whole app. Each platform only needs to put this inside of a window.
@@ -12,6 +13,7 @@ public struct KatanaRootView: View {
     /// Give it a simulated mode to start with the amp that lives in memory, good for working on the app away from the real one.
     public init(simulated mode: InstrumentMode? = nil) {
         firstSource = mode.map { .simulated($0) } ?? .hardware
+        MIDIWatcher.start()
     }
 
     public var body: some View {

@@ -1,6 +1,7 @@
 #if os(iOS)
 import ComposableArchitecture
 import KatanaCore
+import KatanaMIDI
 import SwiftUI
 
 /// The whole app on a phone: three pages to swipe, with the amp in the middle and a pedalboard on each side.
@@ -27,6 +28,7 @@ public struct KatanaPhoneView: View {
     /// Give it a simulated mode to start with the amp that lives in memory, good for the simulator.
     public init(simulated mode: InstrumentMode? = nil) {
         firstSource = mode.map { .simulated($0) } ?? .hardware
+        MIDIWatcher.start()
     }
 
     private var presets: StoreOf<PresetsFeature> { store.scope(state: \.presets, action: \.presets) }
@@ -39,7 +41,7 @@ public struct KatanaPhoneView: View {
                 pages(layout)
                 if layout.isLandscape { sidewaysBars } else { uprightBars }
             } else {
-                waiting
+                waiting(PhoneLayout(geometry, isLocked: false))
             }
         }
         .background(.black)
@@ -218,44 +220,64 @@ public struct KatanaPhoneView: View {
 
     // MARK: - Without an amp
 
-    private var waiting: some View {
-        ScrollView {
-            VStack(spacing: 28) {
-                Artwork.logo.resizable().scaledToFit().frame(width: 260).accessibilityLabel("Katana a go²")
-
-                if store.connection == .connecting {
-                    ProgressView("Looking for the amp...")
-                } else {
-                    VStack(spacing: 8) {
-                        Text("No amp").font(.title2.weight(.semibold))
-                        Text("Pair the Katana:GO over Bluetooth, or plug it in with a USB-C cable. I'll connect as soon as I see it.")
-                            .foregroundStyle(.secondary)
-                        if case let .disconnected(reason?) = store.connection {
-                            Text(reason).font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    VStack(spacing: 12) {
-                        Button { isPairing = true } label: { Text("Pair over Bluetooth").frame(maxWidth: .infinity) }
-                        Button { store.send(.connectTapped(.hardware)) } label: { Text("Connect now").frame(maxWidth: .infinity) }
-                        Menu {
-                            Button("Bass") { store.send(.connectTapped(.simulated(.bass))) }
-                            Button("Guitar") { store.send(.connectTapped(.simulated(.guitar))) }
-                        } label: {
-                            Text("Use the simulated amp").frame(maxWidth: .infinity)
-                        }
-                    }
+    /// The same amp in the same place, only with the lights off. When it connects it turns on right there.
+    private func waiting(_ layout: PhoneLayout) -> some View {
+        ZStack {
+            VStack(spacing: 18) {
+                HStack(spacing: 10) {
+                    if isLooking { ProgressView().controlSize(.small) }
+                    Text(waitingStatus).font(.headline)
+                }
+                waitingButton
+                    .font(.body.weight(.semibold))
                     .buttonStyle(.glass)
                     .controlSize(.large)
-                }
-                UnofficialNotice(alignment: .center)
+                Text("Not an official app. It's not made or supported by BOSS or Roland.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)
-            .frame(maxWidth: 340)
-            .padding(.vertical, 40)
-            .frame(maxWidth: .infinity)
+            .padding(24)
+            .frame(maxWidth: 330)
+            .glassEffect(.regular, in: .rect(cornerRadius: 28))
+            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            barButton("More", "ellipsis") { isShowingMore = true }
+                .glassEffect(.regular, in: .circle)
+                .padding(.trailing, 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .background { Artwork.ampCovering.resizable(resizingMode: .tile).ignoresSafeArea() }
+        //it takes the whole screen, so if it wasn't in the background it would push the rest to a side.
+        .background {
+            AmpPage(presets: presets, sound: sound, layout: layout)
+                .overlay(.black.opacity(0.65))
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Something is wrong with an amp that is there. When there's none we just keep looking, that's not a problem.
+    private var connectionProblem: String? {
+        guard case let .disconnected(reason?) = store.connection, MIDIWatcher.seesAKatana else { return nil }
+        return reason
+    }
+
+    private var isLooking: Bool { store.source != nil && connectionProblem == nil }
+
+    private var waitingStatus: String {
+        if let connectionProblem { return connectionProblem }
+        return isLooking ? "Looking for the Katana..." : "Disconnected"
+    }
+
+    @ViewBuilder
+    private var waitingButton: some View {
+        if isLooking {
+            Button("Pair over Bluetooth") { isPairing = true }
+        } else {
+            Button(connectionProblem == nil ? "Connect" : "Try again") { store.send(.connectTapped(.hardware)) }
+        }
     }
 }
 #endif

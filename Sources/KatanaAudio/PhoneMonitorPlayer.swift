@@ -133,7 +133,7 @@ final class PhoneMonitorPlayer: @unchecked Sendable {
 
     private func finish() {
         hush()
-        continuation.finish()
+        continuation.finish(throwing: AmpMonitor.Failure.interrupted)
     }
 }
 #endif

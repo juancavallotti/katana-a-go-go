@@ -18,6 +18,7 @@ public final class AmpMonitor: @unchecked Sendable {
         case noSpeakers
         case couldNotStart
         case phoneSaysNo
+        case interrupted
 
         public var errorDescription: String? {
             switch self {
@@ -30,7 +31,9 @@ public final class AmpMonitor: @unchecked Sendable {
             case .couldNotStart:
                 "I found the amp but I couldn't play its sound here."
             case .phoneSaysNo:
-                "The iPhone doesn't let me listen to the amp and use its own speaker at the same time. Try with headphones."
+                "The iPhone doesn't let me listen to the amp and use its own speaker at the same time. Try with Bluetooth headphones."
+            case .interrupted:
+                "Something else needed the sound of the iPhone, so I stopped."
             }
         }
     }

@@ -51,7 +51,11 @@ public struct MIDIPort: Equatable, Sendable {
         return ret
     }
 
-    static func isOffline(_ object: MIDIObjectRef) -> Bool {
+    static func isAround(_ source: MIDIEndpointRef) -> Bool {
+        !isOffline(source) && (0..<MIDIGetNumberOfSources()).contains { MIDIGetSource($0) == source }
+    }
+
+    private static func isOffline(_ object: MIDIObjectRef) -> Bool {
         var ret = Int32(0)
         return MIDIObjectGetIntegerProperty(object, kMIDIPropertyOffline, &ret) == noErr && ret != 0
     }
