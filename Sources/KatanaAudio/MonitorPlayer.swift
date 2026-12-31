@@ -103,9 +103,13 @@ final class MonitorPlayer: @unchecked Sendable {
         gain: OSAllocatedUnfairLock<Float>, skippingInputs: Int, outputs: Int
     ) -> AudioDeviceIOBlock {
 
+        let ceiling = Self.ceiling, recovery = Self.recovery
+
         //it starts from silence, so it comes in without a click.
         nonisolated(unsafe) var current: Float = 0
         nonisolated(unsafe) var target: Float = 0
+        //how loud the last notes were, it falls little by little.
+        nonisolated(unsafe) var peak: Float = 0
 
         return { _, input, _, output, _ in
 
@@ -115,36 +119,63 @@ final class MonitorPlayer: @unchecked Sendable {
             //the amp has speakers too, and it must not hear itself.
             for buffer in all { memset(buffer.mData, 0, Int(buffer.mDataByteSize)) }
 
-            guard inputs.count > skippingInputs, let source = inputs[skippingInputs].mData else { return }
-            let sourceChannels = Int(inputs[skippingInputs].mNumberChannels)
-            let sourceFrames = Int(inputs[skippingInputs].mDataByteSize) / 4 / max(sourceChannels, 1)
-            let samples = source.assumingMemoryBound(to: Float.self)
+            guard inputs.count > skippingInputs,
+                  let ampLeft = Side(inputs[skippingInputs], channel: 0)
+            else { return }
+            let ampRight = Side(inputs[skippingInputs], channel: 1) ?? ampLeft
+
+            //some speakers have a stream for both sides, and others one for each. A big interface can have many more,
+            //but we only want left and right.
+            var left: Side?, right: Side?
+            for index in 0..<min(outputs, all.count) {
+                for channel in 0..<Int(all[index].mNumberChannels) where right == nil {
+                    if left == nil { left = Side(all[index], channel: channel) } else { right = Side(all[index], channel: channel) }
+                }
+            }
+            guard let left else { return }
 
             //if somebody is moving the slider right now, we'll see it the next time.
             if let new = gain.withLockIfAvailable({ $0 }) { target = new }
-            let first = current
 
-            //some speakers have a stream for both sides, and others one for each.
-            var channel = 0
-            for index in 0..<min(outputs, all.count) {
-                guard let data = all[index].mData else { continue }
-                let channels = Int(all[index].mNumberChannels)
-                let frames = min(sourceFrames, Int(all[index].mDataByteSize) / 4 / max(channels, 1))
-                let destination = data.assumingMemoryBound(to: Float.self)
+            let frames = min(ampLeft.frames, left.frames, right?.frames ?? .max)
+            let step = (target - current) / Float(max(frames, 1))
+            for frame in 0..<frames {
 
-                //only left and right, a big interface can have many more.
-                for side in 0..<min(channels, max(2 - channel, 0)) {
-                    let from = min(channel + side, sourceChannels - 1)
-                    let step = (target - first) / Float(max(frames, 1))
-                    for frame in 0..<frames {
-                        //a loud note should not become noise, so we cut it before the speakers do.
-                        let value = samples[frame * sourceChannels + from] * (first + step * Float(frame + 1))
-                        destination[frame * channels + side] = min(max(value, -1), 1)
-                    }
-                }
-                channel += channels
+                let volume = current + step * Float(frame + 1)
+                let one = ampLeft[frame] * volume, other = ampRight[frame] * volume
+
+                //a loud note turns everything down at once and then it comes back slowly, cutting it would sound harsh.
+                peak = max(abs(one), abs(other), peak * recovery)
+                let limit = peak > ceiling ? ceiling / peak : 1
+                left[frame] = one * limit
+                right?[frame] = other * limit
             }
             current = target
+        }
+    }
+
+    //a bit under the maximum, so nothing breaks up on the way out.
+    static let ceiling: Float = 0.95
+    //at 48 kHz it takes around a tenth of a second to come back.
+    private static let recovery: Float = 0.9998
+
+    /// One channel of a stream, where left and right come mixed one after the other.
+    private struct Side {
+
+        let frames: Int
+        private let data: UnsafeMutablePointer<Float>
+        private let stride: Int
+
+        init?(_ buffer: AudioBuffer, channel: Int) {
+            guard let data = buffer.mData, channel < buffer.mNumberChannels else { return nil }
+            self.data = data.assumingMemoryBound(to: Float.self) + channel
+            stride = Int(buffer.mNumberChannels)
+            frames = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size / stride
+        }
+
+        subscript(frame: Int) -> Float {
+            get { data[frame * stride] }
+            nonmutating set { data[frame * stride] = newValue }
         }
     }
 

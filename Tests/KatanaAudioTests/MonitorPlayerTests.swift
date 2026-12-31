@@ -67,6 +67,19 @@ struct MonitorPlayerTests {
         #expect(play([0.9], outputs: 1, gain: 1, skipping: 1)[0].allSatisfy { $0 == 0 })
     }
 
+    /// The boost can take a loud note way over the maximum, and it has to stay under it from the very first sample.
+    @Test func aLoudNoteIsTurnedDownAndNotCut() {
+        let output = play([0.5], outputs: 1, gain: 16, times: 3)[0]
+        #expect(output.allSatisfy { $0 <= 0.951 && $0 > 0.9 })
+    }
+
+    @Test func playsLikeTheAmpSendsItAndUpToSixteenTimesLouder() {
+        let monitor = AmpMonitor()
+        #expect(abs(monitor.target.withLock { $0 } - 1) < 0.001)
+        monitor.volume = 1
+        #expect(abs(monitor.target.withLock { $0 } - 15.625) < 0.001)
+    }
+
     @Test func theVolumeStaysInRange() {
         let monitor = AmpMonitor(volume: 4)
         #expect(monitor.volume == 1)

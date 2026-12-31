@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import Foundation
+import KatanaAudio
 
 /// Hearing the amp through the speakers of this device. It's always off until somebody asks for it.
 @Reducer
@@ -14,7 +15,7 @@ struct MonitorFeature {
         var delay: Double?
         var problem: String?
 
-        @Shared(.appStorage("monitorVolume")) var volume = 0.5
+        @Shared(.appStorage("monitorLevel")) var volume = AmpMonitor.normalVolume
     }
 
     enum Action: Equatable {
@@ -24,6 +25,7 @@ struct MonitorFeature {
         case started(delay: Double)
         case failed(String)
         case ended
+        case problemRead
     }
 
     enum CancelID { case listening }
@@ -67,6 +69,10 @@ struct MonitorFeature {
 
             case .ended:
                 state.isOn = false
+                return .none
+
+            case .problemRead:
+                state.problem = nil
                 return .none
             }
         }

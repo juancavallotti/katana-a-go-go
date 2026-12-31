@@ -23,7 +23,7 @@ public struct KatanaRootView: View {
             detail
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        MonitorButton(store: store.scope(state: \.monitor, action: \.monitor), source: store.source)
+                        MonitorControl(store: store.scope(state: \.monitor, action: \.monitor), source: store.source)
                             .disabled(!store.isConnected)
                     }
                     ToolbarItem(placement: .primaryAction) {
