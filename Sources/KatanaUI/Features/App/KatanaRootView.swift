@@ -41,7 +41,10 @@ public struct KatanaRootView: View {
                 Button("Use the simulated amp") { store.send(.connectTapped(.simulated)) }
             }
         case .connected:
-            CurrentPresetView(store: store.scope(state: \.presets, action: \.presets))
+            RigView(
+                presets: store.scope(state: \.presets, action: \.presets),
+                sound: store.scope(state: \.sound, action: \.sound)
+            )
         }
     }
 }

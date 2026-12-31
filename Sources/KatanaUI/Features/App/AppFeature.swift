@@ -15,6 +15,7 @@ struct AppFeature {
     struct State: Equatable {
         var connection = Connection.disconnected(reason: nil)
         var presets = PresetsFeature.State()
+        var sound = SoundFeature.State()
 
         var isConnected: Bool {
             if case .connected = connection { true } else { false }
@@ -29,6 +30,7 @@ struct AppFeature {
         case received(RolandMessage)
         case ampLeft
         case presets(PresetsFeature.Action)
+        case sound(SoundFeature.Action)
     }
 
     private enum CancelID { case connection }
@@ -39,12 +41,16 @@ struct AppFeature {
         Scope(state: \.presets, action: \.presets) {
             PresetsFeature()
         }
+        Scope(state: \.sound, action: \.sound) {
+            SoundFeature()
+        }
         Reduce { state, action in
             switch action {
             case let .connectTapped(source):
                 state.connection = .connecting
                 return .merge(
                     .send(.presets(.ampLeft)),
+                    .send(.sound(.ampLeft)),
                     .run { send in
                         let name = try await ampClient.connect(source)
                         await send(.connected(ampName: name))
@@ -64,29 +70,41 @@ struct AppFeature {
                 return .merge(
                     .cancel(id: CancelID.connection),
                     .send(.presets(.ampLeft)),
+                    .send(.sound(.ampLeft)),
                     .run { _ in await ampClient.disconnect() }
                 )
 
             case let .connected(ampName):
                 state.connection = .connected(ampName: ampName)
-                return .send(.presets(.ampConnected))
+                return .merge(.send(.sound(.read)), .send(.presets(.ampConnected)))
 
             case let .connectionFailed(reason):
                 state.connection = .disconnected(reason: reason)
                 return .none
 
             case let .received(message):
-                //somebody pressed a preset button on the amp, or it's the answer to our own question.
-                if case let .data(address, bytes) = message, address == AmpMemoryMap.currentMemory, let index = bytes.first {
-                    return .send(.presets(.ampIsOn(PresetSlot(index: Int(index)))))
+                guard case let .data(address, bytes) = message else { return .none }
+
+                guard address == AmpMemoryMap.currentMemory, let index = bytes.first else {
+                    return .send(.sound(.ampChanged(address, bytes)))
                 }
-                return .none
+
+                //somebody pressed a preset button on the amp, or it's the answer to our own question.
+                let slot = PresetSlot(index: Int(index))
+                let isNews = state.presets.loading == nil && state.presets.current != nil && slot != state.presets.current
+                return .merge(
+                    .send(.presets(.ampIsOn(slot))),
+                    isNews ? .send(.sound(.read)) : .none
+                )
 
             case .ampLeft:
                 state.connection = .disconnected(reason: "The amp got disconnected.")
-                return .send(.presets(.ampLeft))
+                return .merge(.send(.presets(.ampLeft)), .send(.sound(.ampLeft)))
 
-            case .presets:
+            case .presets(.loadFinished), .presets(.loadFailed):
+                return .send(.sound(.read))
+
+            case .presets, .sound:
                 return .none
             }
         }

@@ -14,17 +14,20 @@ public actor KatanaClient {
         public var readAttempts: Int
         public var settleAfterLoad: Duration
         public var loadTimeout: Duration
+        public var betweenChanges: Duration
 
         public init(
             replyTimeout: Duration = .milliseconds(700),
             readAttempts: Int = 4,
             settleAfterLoad: Duration = .milliseconds(500),
-            loadTimeout: Duration = .seconds(12)
+            loadTimeout: Duration = .seconds(12),
+            betweenChanges: Duration = .milliseconds(25)
         ) {
             self.replyTimeout = replyTimeout
             self.readAttempts = readAttempts
             self.settleAfterLoad = settleAfterLoad
             self.loadTimeout = loadTimeout
+            self.betweenChanges = betweenChanges
         }
     }
 
@@ -52,6 +55,8 @@ public actor KatanaClient {
     private var pending: PendingRead?
     private var lastReadId = 0
     private var lastRead: Task<Void, Never>?
+    private var queuedChanges: [(address: AmpAddress, bytes: [UInt8])] = []
+    private var sendingChanges: Task<Void, Never>?
 
     public init(transport: any AmpTransport, timing: Timing = Timing()) {
         self.transport = transport
@@ -117,6 +122,34 @@ public actor KatanaClient {
         }
 
         try transport.send(RolandMessage.data(address: address, bytes: bytes).bytes)
+    }
+
+    /// A knob in motion produces way more values than what the amp can take. So here we send them at the pace the
+    /// amp likes, and when a knob moves again before its turn, only the latest position goes out.
+    public func queueChange(_ bytes: [UInt8], to address: AmpAddress) {
+
+        if let index = queuedChanges.firstIndex(where: { $0.address == address }) {
+            queuedChanges[index].bytes = bytes
+        } else {
+            queuedChanges.append((address, bytes))
+        }
+
+        guard sendingChanges == nil else { return }
+
+        sendingChanges = Task {
+            while !queuedChanges.isEmpty {
+                let change = queuedChanges.removeFirst()
+                //if this fails it's because the amp is gone, and `messages` already tells that story.
+                try? write(change.bytes, to: change.address)
+                try? await Task.sleep(for: timing.betweenChanges)
+            }
+            sendingChanges = nil
+        }
+    }
+
+    /// Whatever was on its way belongs to the sound we are leaving, it would ruin the next one.
+    func dropQueuedChanges() {
+        queuedChanges.removeAll()
     }
 
     private func readWithRetries(_ address: AmpAddress, length: Int) async throws -> [UInt8] {

@@ -1,0 +1,72 @@
+/// One thing that can be changed in a sound: where it lives, what it accepts and how to show it.
+public struct SoundParameter: Hashable, Sendable {
+
+    public enum Style: Hashable, Sendable {
+        case plain
+        /// The middle is zero, "-10" or "+10".
+        case centered(at: Int)
+        case milliseconds
+        /// Reverb time, the amp counts tenths of a second starting at 0.1.
+        case tenthsOfSecond
+        /// For lists we show from 1, like people count.
+        case number
+    }
+
+    public let block: SoundBlock
+    public let offset: Int
+    public let name: String
+    public let range: ClosedRange<Int>
+    public let style: Style
+
+    /// Most values fit in one byte. The big ones, like the delay time, take four bytes with 4 bits each.
+    public let isWide: Bool
+
+    init(
+        _ block: SoundBlock,
+        _ offset: Int,
+        _ name: String,
+        _ range: ClosedRange<Int> = 0...100,
+        style: Style = .plain,
+        isWide: Bool = false
+    ) {
+        self.block = block
+        self.offset = offset
+        self.name = name
+        self.range = range
+        self.style = style
+        self.isWide = isWide
+    }
+
+    /// The address on the sound that's playing. We never write anywhere else.
+    public var address: AmpAddress { block.address().advanced(by: offset) }
+
+    var width: Int { isWide ? 4 : 1 }
+
+    public func clamp(_ value: Int) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+
+    public func encode(_ value: Int) -> [UInt8] {
+        let value = clamp(value)
+        return isWide ? [12, 8, 4, 0].map { UInt8((value >> $0) & 0x0F) } : [UInt8(value)]
+    }
+
+    func decode(_ bytes: ArraySlice<UInt8>) -> Int {
+        isWide ? bytes.reduce(0) { ($0 << 4) | Int($1 & 0x0F) } : Int(bytes.first ?? 0)
+    }
+
+    public func text(for value: Int) -> String {
+        switch style {
+        case .plain:
+            return "\(value)"
+        case let .centered(center):
+            return value > center ? "+\(value - center)" : "\(value - center)"
+        case .milliseconds:
+            return "\(value) ms"
+        case .tenthsOfSecond:
+            return "\((value + 1) / 10).\((value + 1) % 10) s"
+        case .number:
+            return "\(value + 1)"
+        }
+    }
+}

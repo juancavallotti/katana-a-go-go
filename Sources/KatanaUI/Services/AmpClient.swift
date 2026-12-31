@@ -23,6 +23,11 @@ struct AmpClient: Sendable {
     var presetName: @Sendable (PresetSlot) async throws -> String
     /// Returns when the amp confirms the change.
     var loadPreset: @Sendable (PresetSlot) async throws -> Void
+
+    /// The sound that's playing right now.
+    var activeSound: @Sendable () async throws -> Sound
+    /// Changes the sound that's playing, the saved presets are not touched.
+    var setParameter: @Sendable (SoundParameter, _ value: Int) async throws -> Void
 }
 
 extension AmpClient: DependencyKey {
@@ -35,7 +40,9 @@ extension AmpClient: DependencyKey {
             messages: { await session.messages() },
             currentSlot: { try await session.current().currentSlot() },
             presetName: { try await session.current().name(of: $0) },
-            loadPreset: { try await session.current().load($0) }
+            loadPreset: { try await session.current().load($0) },
+            activeSound: { try await session.current().activeSound() },
+            setParameter: { try await session.current().set($0, to: $1) }
         )
     }
 }

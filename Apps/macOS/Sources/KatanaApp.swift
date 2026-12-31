@@ -11,8 +11,9 @@ struct KatanaApp: App {
     var body: some Scene {
         Window("Katana a Go Go", id: "main") {
             KatanaRootView(simulated: CommandLine.arguments.contains("--simulated"))
-                .frame(minWidth: 760, minHeight: 480)
+                .frame(minWidth: 1180, minHeight: 700)
         }
+        .defaultSize(width: 1360, height: 820)
         .commands {
             CommandMenu("Amp") {
                 Button("Pair over Bluetooth...") { bluetoothWindow.showWindow(nil) }

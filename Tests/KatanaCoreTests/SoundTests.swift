@@ -1,0 +1,128 @@
+import Testing
+@testable import KatanaCore
+
+struct SoundTests {
+
+    @Test func wideValuesAreSplitInNibbles() {
+
+        let time = Pedal.delay1.knobs(in: Sound())[0]
+        #expect(time.encode(500) == [0, 1, 15, 4])
+
+        var sound = Sound()
+        sound[time] = 2000
+        #expect(sound[time] == 2000)
+    }
+
+    @Test func valuesStayInRange() {
+        #expect(AmpPanel.gain.encode(300) == [100])
+        #expect(AmpPanel.gain.encode(-5) == [0])
+    }
+
+    @Test func valuesReadLikeOnAnAmp() {
+        let booster = Pedal.booster.knobs(in: Sound())
+        #expect(booster[2].text(for: 40) == "-10")
+        #expect(booster[2].text(for: 50) == "0")
+        #expect(Pedal.reverb.knobs(in: Sound())[0].text(for: 24) == "2.5 s")
+        #expect(Pedal.delay1.knobs(in: Sound())[0].text(for: 380) == "380 ms")
+    }
+
+    /// With this many offsets a typo is easy, and it would move a setting that has nothing to do with the knob.
+    @Test func noKnobFallsOutsideItsBlockOrSharesABadge() {
+
+        for pedal in Pedal.allCases {
+            for type in pedal.types {
+                var sound = Sound()
+                sound[pedal.typeParameter] = type.value
+                let knobs = pedal.knobs(in: sound)
+
+                #expect(knobs.allSatisfy { $0.offset + $0.width <= $0.block.length }, "\(pedal.name) \(type.name)")
+                #expect(Set(knobs.map(\.offset)).count == knobs.count, "\(pedal.name) \(type.name)")
+                #expect((1...4).contains(knobs.count), "\(pedal.name) \(type.name)")
+            }
+        }
+    }
+
+    @Test func modEffectsDontStepOnEachOther() {
+        let offsets = ModEffect.all.flatMap { $0.knobs.map(\.offset) }
+        #expect(Set(offsets).count == offsets.count)
+        #expect(ModEffect.all.map(\.type) == Array(0...27))
+    }
+
+    @Test func appliesChangesFromTheAmp() {
+
+        var sound = Sound()
+        sound.apply([42], at: AmpPanel.gain.address)
+        sound.apply([1], at: Pedal.reverb.switchParameter.address)
+        //this one is a saved preset, not what is playing.
+        sound.apply([99], at: AmpMemoryMap.savedSound(PresetSlot.all[0]))
+
+        #expect(sound[AmpPanel.gain] == 42)
+        #expect(sound[Pedal.reverb.switchParameter] == 1)
+        #expect(sound.bytes(of: .name).allSatisfy { $0 == 0 })
+    }
+
+    @Test func everyParameterWritesToThePlayingSound() {
+        for pedal in Pedal.allCases {
+            let parameters = pedal.knobs(in: Sound()) + [pedal.switchParameter, pedal.typeParameter]
+            #expect(parameters.allSatisfy { $0.address < AmpMemoryMap.savedMemories.lowerBound })
+        }
+    }
+}
+
+struct SoundOnTheAmpTests {
+
+    @Test func readsAndChangesTheSound() async throws {
+
+        let amp = SimulatedAmp()
+        let client = KatanaClient(transport: amp, timing: KatanaClientTests.fast)
+        try await client.connect()
+
+        await client.set(AmpPanel.gain, to: 77)
+        await client.set(Pedal.delay1.knobs(in: Sound())[0], to: 640)
+        try await Task.sleep(for: .milliseconds(100))
+
+        let sound = try await client.activeSound()
+        #expect(sound.name == SimulatedAmp.samplePresetNames[0])
+        #expect(sound[AmpPanel.gain] == 77)
+        #expect(sound[Pedal.delay1.knobs(in: Sound())[0]] == 640)
+    }
+
+    /// Dragging a knob from one end to the other should not flood the amp, but the last position has to arrive.
+    @Test func aKnobInMotionOnlySendsWhatTheAmpCanTake() async throws {
+
+        let amp = SimulatedAmp()
+        let client = KatanaClient(transport: amp, timing: KatanaClientTests.fast)
+        try await client.connect()
+
+        for value in 0...100 {
+            await client.set(AmpPanel.gain, to: value)
+        }
+        try await Task.sleep(for: .milliseconds(150))
+
+        let sent = amp.receivedMessages.filter {
+            if case .data(AmpPanel.gain.address, _) = $0 { true } else { false }
+        }
+        #expect(sent.count < 20)
+        #expect(sent.last == .data(address: AmpPanel.gain.address, bytes: [100]))
+    }
+
+    @Test func pendingChangesDontLeakIntoTheNextPreset() async throws {
+
+        let amp = SimulatedAmp()
+        let client = KatanaClient(transport: amp, timing: KatanaClientTests.fast)
+        try await client.connect()
+        let untouched = try await {
+            try await client.load(PresetSlot.all[1])
+            return try await client.activeSound()
+        }()
+        try await client.load(PresetSlot.all[0])
+
+        await client.set(AmpPanel.gain, to: 1)
+        await client.set(AmpPanel.bass, to: 1)
+        await client.set(AmpPanel.treble, to: 1)
+        try await client.load(PresetSlot.all[1])
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(try await client.activeSound() == untouched)
+    }
+}

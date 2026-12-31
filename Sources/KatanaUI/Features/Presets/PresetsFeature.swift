@@ -44,6 +44,7 @@ struct PresetsFeature {
         case nameRead(PresetSlot, String)
         case ampIsOn(PresetSlot?)
         case presetTapped(PresetSlot)
+        case reloadTapped
         case nextTapped
         case previousTapped
         case favoriteTapped(PresetSlot)
@@ -84,6 +85,10 @@ struct PresetsFeature {
             case let .presetTapped(slot):
                 guard slot != state.selected else { return .none }
                 return load(slot, &state)
+
+            case .reloadTapped:
+                //loading the same one again is how we throw away the changes.
+                return state.selected.map { load($0, &state) } ?? .none
 
             case .nextTapped:
                 return step(by: 1, &state)

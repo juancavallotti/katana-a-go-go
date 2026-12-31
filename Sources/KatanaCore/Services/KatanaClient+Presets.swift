@@ -23,6 +23,7 @@ extension KatanaClient {
     /// after a change. It's fine to cancel this and load another one.
     public func load(_ slot: PresetSlot) async throws {
 
+        dropQueuedChanges()
         try write([UInt8(slot.index)], to: AmpMemoryMap.currentMemory)
 
         let clock = ContinuousClock()

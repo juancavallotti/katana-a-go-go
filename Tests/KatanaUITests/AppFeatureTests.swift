@@ -29,6 +29,17 @@ struct AppFeatureTests {
         await store.receive(.presets(.loadFinished(last)))
         #expect(store.state.presets.current == last)
 
+        //the knobs have to show the new preset, and going back throws away what we moved.
+        await store.receive(\.sound.soundRead)
+        #expect(store.state.sound.sound?.name == SimulatedAmp.samplePresetNames[29])
+        let gain = store.state.sound.sound?[AmpPanel.gain]
+
+        await store.send(.sound(.changed(AmpPanel.gain, 3)))
+        #expect(store.state.sound.isEdited)
+        await store.send(.presets(.reloadTapped))
+        await store.receive(\.sound.soundRead)
+        #expect(store.state.sound.sound?[AmpPanel.gain] == gain)
+
         await store.send(.disconnectTapped)
         await store.finish()
         #expect(store.state.connection == .disconnected(reason: nil))
@@ -42,6 +53,7 @@ struct AppFeatureTests {
 
         await store.send(.connectTapped(.hardware)) { $0.connection = .connecting }
         await store.receive(.presets(.ampLeft))
+        await store.receive(.sound(.ampLeft))
         await store.receive(.connectionFailed(CoreMIDITransport.Failure.ampNotFound.localizedDescription)) {
             $0.connection = .disconnected(reason: "I can't find the Katana. Is it on and plugged in, or paired over Bluetooth?")
         }

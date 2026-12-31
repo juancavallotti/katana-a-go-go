@@ -22,7 +22,8 @@ let package = Package(
                 "KatanaCore",
                 "KatanaMIDI",
                 .product(name: "ComposableArchitecture", package: "swift-composable-architecture"),
-            ]
+            ],
+            resources: [.process("Resources")]
         ),
         //a read-only command line check, to see what a real amp answers.
         .executableTarget(name: "katana-probe", dependencies: ["KatanaCore", "KatanaMIDI"]),

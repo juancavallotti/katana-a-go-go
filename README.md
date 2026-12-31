@@ -8,6 +8,7 @@ Sources/KatanaCore/   the amp's language, the client and a simulated amp
 Sources/KatanaMIDI/   the connection through Core MIDI, USB or Bluetooth
 Sources/KatanaUI/     the screens and their logic, built with TCA. Works on macOS and iOS
 Sources/katana-probe/ command line check, reads the preset names and nothing else
+assets/graphics/      not in git, the big originals of the pictures in Artwork.xcassets
 ```
 
 ## Quick start
