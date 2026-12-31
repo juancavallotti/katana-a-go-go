@@ -10,7 +10,8 @@ struct KatanaClientTests {
         replyTimeout: .milliseconds(40),
         readAttempts: 4,
         settleAfterLoad: .milliseconds(2),
-        loadTimeout: .seconds(2)
+        //only matters when something is broken, with 2 seconds it failed once on a busy machine.
+        loadTimeout: .seconds(10)
     )
 
     func connect(to amp: SimulatedAmp, timing: KatanaClient.Timing = fast) async throws -> KatanaClient {
