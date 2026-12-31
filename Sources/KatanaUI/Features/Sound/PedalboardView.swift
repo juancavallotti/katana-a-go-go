@@ -75,6 +75,7 @@ struct PedalboardView: View {
                 .padding(Self.spacing)
                 .frame(minWidth: geometry.size.width, minHeight: geometry.size.height)
                 .animation(.default, value: stages)
+                .waiting(store.isReading)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }

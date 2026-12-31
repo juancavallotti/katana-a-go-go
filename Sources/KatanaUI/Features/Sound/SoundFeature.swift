@@ -20,6 +20,7 @@ struct SoundFeature {
     }
 
     enum Action: Equatable {
+        case presetIsChanging
         case read
         case soundRead(Sound)
         case readFailed(String)
@@ -35,6 +36,12 @@ struct SoundFeature {
     var body: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
+            case .presetIsChanging:
+                //what we show is about to be old. The knobs wait from here until the new sound is read.
+                state.isReading = true
+                state.problem = nil
+                return .cancel(id: CancelID.read)
+
             case .read:
                 state.isReading = true
                 state.problem = nil

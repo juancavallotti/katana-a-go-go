@@ -149,6 +149,10 @@ struct AppFeature {
                 guard state.presets.mode != sound.mode else { return .none }
                 return .send(.presets(.ampFound(sound.mode)))
 
+            case .presets(.presetTapped), .presets(.reloadTapped), .presets(.nextTapped), .presets(.previousTapped):
+                //sometimes there's nowhere to go, like tapping the one that's playing.
+                return state.presets.loading == nil ? .none : .send(.sound(.presetIsChanging))
+
             case let .presets(.favoriteTapped(slot)):
                 //the star keeps what we are hearing. For the other presets there's nothing to hear yet.
                 guard state.presets.isFavorite(slot), state.presets.selected == slot, state.presets.loading == nil,

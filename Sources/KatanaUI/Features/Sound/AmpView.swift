@@ -45,10 +45,13 @@ struct AmpView: View {
                     .font(.system(size: 34, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .opacity(presets.loading == nil ? 1 : 0.5)
-                Text(status)
-                    .font(.callout)
-                    .foregroundStyle(presets.problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                HStack(spacing: 8) {
+                    if sound.isReading { ProgressView().controlSize(.small) }
+                    Text(status)
+                        .foregroundStyle(presets.problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                }
+                .font(.callout)
+                .frame(height: 20)
             }
             .frame(maxWidth: 460)
 
@@ -112,6 +115,7 @@ struct AmpView: View {
             }
             .fixedSize()
         }
+        .waiting(sound.isReading)
         .disabled(sound.sound == nil || sound.isReading || sound.isLookOnly)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -199,6 +203,7 @@ struct AmpView: View {
 
     private var status: String {
         if let problem = presets.problem { return problem }
+        if sound.isReading { return "Loading..." }
         if sound.isEdited { return "Changed, not saved" }
         return isPlayingFavorite ? "Playing your favorite" : " "
     }
