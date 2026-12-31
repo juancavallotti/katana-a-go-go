@@ -1,0 +1,157 @@
+import ComposableArchitecture
+import KatanaCore
+import SwiftUI
+
+struct AmpView: View {
+
+    let presets: StoreOf<PresetsFeature>
+    let sound: StoreOf<SoundFeature>
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Artwork.ampHandle
+                .resizable()
+                .scaledToFit()
+                .frame(width: 260)
+                .shadow(color: .black.opacity(0.6), radius: 4, y: 4)
+                .accessibilityHidden(true)
+            display
+            panel
+        }
+        .padding(.horizontal, 32)
+        .padding(.top, 10)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .texture(Artwork.ampCovering)
+        .overlay { corners }
+    }
+
+    /// What's playing, big enough to read it with a guitar on.
+    private var display: some View {
+        HStack(spacing: 16) {
+            Button("Previous", systemImage: "chevron.left") { presets.send(.previousTapped) }
+                .keyboardShortcut(.leftArrow, modifiers: [])
+
+            VStack(spacing: 2) {
+                Text(presets.selected?.label ?? "–")
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Text(name)
+                    .font(.system(size: 34, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .opacity(presets.loading == nil ? 1 : 0.5)
+                Text(status)
+                    .font(.callout)
+                    .foregroundStyle(presets.problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+            }
+            .frame(maxWidth: 460)
+
+            Button("Next", systemImage: "chevron.right") { presets.send(.nextTapped) }
+                .keyboardShortcut(.rightArrow, modifiers: [])
+        }
+        .labelStyle(.iconOnly)
+        .controlSize(.large)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .texture(Artwork.ampGrille)
+        .clipShape(.rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.12)) }
+    }
+
+    private var panel: some View {
+        HStack(spacing: 12) {
+            Artwork.ampJack
+                .resizable()
+                .scaledToFit()
+                .frame(width: 44)
+                .accessibilityHidden(true)
+
+            ForEach(AmpPanel.knobs, id: \.self) { parameter in
+                Knob(
+                    parameter: parameter,
+                    value: sound.sound?[parameter] ?? 0,
+                    image: Artwork.ampKnob,
+                    size: 68,
+                    onChange: { sound.send(.changed(parameter, $0)) }
+                )
+                .frame(maxWidth: .infinity)
+            }
+
+            variationSwitch
+
+            VStack(alignment: .leading, spacing: 10) {
+                Picker("Amp type", selection: Binding(
+                    get: { sound.sound?[AmpPanel.type] ?? 0 },
+                    set: { sound.send(.changed(AmpPanel.type, $0)) }
+                )) {
+                    ForEach(Array(AmpPanel.type.range), id: \.self) { Text("Type \($0 + 1)").tag($0) }
+                }
+                .labelsHidden()
+                Button("Undo changes") { presets.send(.reloadTapped) }
+                    .disabled(!sound.isEdited)
+            }
+            .fixedSize()
+        }
+        .disabled(sound.sound == nil || sound.isReading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .texture(Artwork.ampPanel)
+        .clipShape(.rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.2)) }
+    }
+
+    private var variationSwitch: some View {
+        let isOn = sound.sound?[AmpPanel.variation] == 1
+
+        return Button {
+            sound.send(.changed(AmpPanel.variation, isOn ? 0 : 1))
+        } label: {
+            VStack(spacing: 4) {
+                (isOn ? Artwork.ampSwitchOn : Artwork.ampSwitchOff)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 56)
+                Text("Variation")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Variation")
+        .accessibilityValue(isOn ? "On" : "Off")
+    }
+
+    private var corners: some View {
+        VStack {
+            HStack {
+                corner
+                Spacer()
+                corner.scaleEffect(x: -1)
+            }
+            Spacer()
+            HStack {
+                corner.scaleEffect(y: -1)
+                Spacer()
+                corner.scaleEffect(x: -1, y: -1)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var corner: some View {
+        Artwork.ampCorner
+            .resizable()
+            .scaledToFit()
+            .frame(width: 60)
+            .brightness(0.06)
+    }
+
+    private var name: String {
+        presets.selected.flatMap { presets.presets[id: $0]?.name } ?? sound.sound?.name ?? "…"
+    }
+
+    private var status: String {
+        presets.problem ?? (sound.isEdited ? "Edited, not saved" : " ")
+    }
+}

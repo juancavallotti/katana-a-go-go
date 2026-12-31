@@ -5,3 +5,4 @@ DerivedData/
 xcuserdata/
 #we generate the project with xcodegen, project.yml is the source of truth
 *.xcodeproj
+assets/graphics/

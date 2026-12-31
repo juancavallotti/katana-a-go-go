@@ -41,6 +41,7 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
             let padded = name.padding(toLength: AmpMemoryMap.nameLength, withPad: " ", startingAt: 0)
             let nameAddress = AmpMemoryMap.savedSound(slot).advanced(by: AmpMemoryMap.nameHeaderLength)
             store(Array(padded.utf8), at: nameAddress)
+            storeSampleSettings(for: slot)
         }
         copyToActiveSound(PresetSlot.all[0])
     }
@@ -102,9 +103,35 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
     }
 
     private func copyToActiveSound(_ slot: PresetSlot) {
-        //for now a sound is only its name.
-        let length = AmpMemoryMap.nameHeaderLength + AmpMemoryMap.nameLength
-        store(fetch(AmpMemoryMap.savedSound(slot), length), at: AmpMemoryMap.activeSound)
+        for block in SoundBlock.allCases {
+            store(fetch(block.address(in: AmpMemoryMap.savedSound(slot)), block.length), at: block.address())
+        }
+    }
+
+    /// Settings that look different on each preset, so it's easy to see on screen that something changed.
+    private func storeSampleSettings(for slot: PresetSlot) {
+
+        var sound = Sound()
+        let index = slot.index
+
+        for (offset, knob) in AmpPanel.knobs.enumerated() {
+            sound[knob] = 30 + (index * 17 + offset * 23) % 60
+        }
+        sound[AmpPanel.type] = index % 5
+        sound[AmpPanel.variation] = index % 2
+
+        for (offset, pedal) in Pedal.allCases.enumerated() {
+            sound[pedal.switchParameter] = (index + offset) % 3 == 0 ? 1 : 0
+            sound[pedal.typeParameter] = (index + offset * 2) % 5
+            for (position, knob) in pedal.knobs(in: sound).enumerated() {
+                let share = 25 + (index * 13 + position * 31) % 60
+                sound[knob] = knob.range.lowerBound + (knob.range.upperBound - knob.range.lowerBound) * share / 100
+            }
+        }
+
+        for block in SoundBlock.allCases where block != .name {
+            store(sound.bytes(of: block), at: block.address(in: AmpMemoryMap.savedSound(slot)))
+        }
     }
 
     private func store(_ bytes: [UInt8], at address: AmpAddress) {
