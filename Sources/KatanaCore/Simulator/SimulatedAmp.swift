@@ -72,6 +72,11 @@ public final class SimulatedAmp: AmpTransport, @unchecked Sendable {
         continuation.yield(message.bytes)
     }
 
+    /// The real one does this by itself, for example when a phone leaves its Bluetooth.
+    public func forgetTheEditor() {
+        lock.withLock { store([0], at: AmpMemoryMap.editorMode) }
+    }
+
     /// Same as pulling the cable.
     public func close() {
         continuation.finish()
