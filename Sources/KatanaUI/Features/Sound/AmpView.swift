@@ -17,7 +17,10 @@ struct AmpView: View {
                 .frame(width: 260)
                 .shadow(color: .black.opacity(0.6), radius: 4, y: 4)
                 .accessibilityHidden(true)
-            display
+            HStack(spacing: 12) {
+                display
+                CabinetView(store: sound)
+            }
             panel
         }
         .padding(.horizontal, 32)
@@ -59,6 +62,16 @@ struct AmpView: View {
         .texture(Artwork.ampGrille)
         .clipShape(.rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.12)) }
+        .overlay(alignment: .topLeading) { logo }
+    }
+
+    //for now it's only text, the badge goes here when we have the picture.
+    private var logo: some View {
+        Text("Katana a go²")
+            .font(.custom("Snell Roundhand", size: 26).bold())
+            .foregroundStyle(.white.opacity(0.85))
+            .shadow(color: .black, radius: 2, y: 2)
+            .padding(12)
     }
 
     private var panel: some View {
