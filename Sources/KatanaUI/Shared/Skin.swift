@@ -3,37 +3,31 @@ import SwiftUI
 
 /// What changes of the amp and the floor with the mode, so we know which one it is without reading anything.
 ///
-/// Knobs, jacks and pedals are the same in both. Until the amp tells us the mode everything is black.
+/// The guitar is blue and the bass is black. Knobs, jacks and pedals are the same in both. Until the amp tells us the
+/// mode it's black too, but with nothing on the grille.
 struct Skin {
 
-    let ampCovering: Image
-    let ampGrille: Image
-    let ampPanel: Image
-    let pedalboard: Image
-    let cabinet: Image
-    let badge: Image?
+    var ampCovering = Artwork.ampCovering
+    var ampGrille = Artwork.ampGrille
+    var ampPanel = Artwork.ampPanel
+    var pedalboard = Artwork.pedalboard
+    var cabinet = Artwork.cabinet
+    var badge: Image?
 
     init(mode: InstrumentMode?) {
         switch mode {
-        case .guitar: self = Skin("guitar", cabinet: Artwork.cabinet)
-        case .bass: self = Skin("bass", cabinet: Artwork.image("bass-cabinet"))
+        case .guitar:
+            ampCovering = Artwork.image("guitar-amp-covering")
+            ampGrille = Artwork.image("guitar-amp-grille")
+            ampPanel = Artwork.image("guitar-amp-panel")
+            pedalboard = Artwork.image("guitar-pedalboard")
+            badge = Artwork.image("guitar-badge")
+        case .bass:
+            cabinet = Artwork.image("bass-cabinet")
+            badge = Artwork.image("bass-badge")
         case nil:
-            ampCovering = Artwork.ampCovering
-            ampGrille = Artwork.ampGrille
-            ampPanel = Artwork.ampPanel
-            pedalboard = Artwork.pedalboard
-            cabinet = Artwork.cabinet
-            badge = nil
+            break
         }
-    }
-
-    private init(_ name: String, cabinet: Image) {
-        ampCovering = Artwork.image("\(name)-amp-covering")
-        ampGrille = Artwork.image("\(name)-amp-grille")
-        ampPanel = Artwork.image("\(name)-amp-panel")
-        pedalboard = Artwork.image("\(name)-pedalboard")
-        badge = Artwork.image("\(name)-badge")
-        self.cabinet = cabinet
     }
 }
 
