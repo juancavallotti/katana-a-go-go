@@ -11,11 +11,11 @@ struct BoardLayoutTests {
         (CGSize(width: 844, height: 390), true), (CGSize(width: 956, height: 440), true),
     ]
 
-    /// Every way the pedals can end up: the two chains of the bass, with each EQ on any side of the amp.
-    static let sounds: [Sound] = [7, 8].flatMap { chain in
+    /// Every way the pedals can end up: the chains of the guitar and the bass, with each EQ on any side of the amp.
+    static let sounds: [Sound] = Array(0...8).flatMap { chain in
         (0..<4).map { sides in
             var ret = Sound()
-            ret[AmpPanel.type] = 5
+            ret[AmpPanel.type] = AmpPanel.types(for: chain < 7 ? .guitar : .bass)[0].value
             ret[SignalChain.chain] = chain
             ret[Pedal.eq1.positionParameter!] = sides & 1
             ret[Pedal.eq2.positionParameter!] = sides >> 1
@@ -67,10 +67,10 @@ struct BoardLayoutTests {
 
     /// The signal comes in from the outer edge, so the first pedal of the chain is far from the amp.
     @Test func theFirstPedalIsNextToTheInstrument() {
-        let (first, _) = layout(Self.sounds[0], .beforeTheAmp, CGSize(width: 390, height: 844), false)
+        let (first, _) = layout(Self.sounds[7 * 4], .beforeTheAmp, CGSize(width: 390, height: 844), false)
         #expect(first.spots.min { $0.frame.minY < $1.frame.minY || ($0.frame.minY == $1.frame.minY && $0.frame.minX < $1.frame.minX) }?.pedal == .noise)
 
-        let (second, _) = layout(Self.sounds[3], .afterTheAmp, CGSize(width: 390, height: 844), false)
+        let (second, _) = layout(Self.sounds[7 * 4 + 3], .afterTheAmp, CGSize(width: 390, height: 844), false)
         #expect(second.spots.max { $0.frame.maxY < $1.frame.maxY }?.pedal == .eq1)
     }
 }

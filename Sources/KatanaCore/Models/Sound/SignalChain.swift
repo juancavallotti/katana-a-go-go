@@ -15,11 +15,10 @@ public enum SignalChain {
 
     /// The chains to choose from, as the value the amp uses and a name.
     ///
-    /// The two for bass come from the BOSS app. The guitar ones exist, but until we see them on a screen we don't
-    /// know their order, so for now there's nothing to choose from.
+    /// The names and the order come from the chain screen of the BOSS app.
     public static func chains(for mode: InstrumentMode) -> [(value: Int, name: String)] {
         switch mode {
-        case .guitar: []
+        case .guitar: guitarChains.enumerated().map { ($0.offset, "Chain \($0.element.name)") }
         case .bass: [(7, "Chain 1"), (8, "Chain 2")]
         }
     }
@@ -33,11 +32,29 @@ public enum SignalChain {
         }
     }
 
+    /// The seven for guitar, each one in the place of the value that the amp uses.
+    ///
+    /// NOTE: the BOSS app doesn't show the values. The guitar presets go from 0 to 6 and the bass follows with 7 and 8,
+    /// so we take them in the same order as its list.
+    private static let guitarChains: [(name: String, road: [Stage])] = [
+        ("1", [.pedal(.booster), .amp, .pedal(.mod), .pedal(.fx), .pedal(.delay1)]),
+        ("2-1", [.pedal(.booster), .pedal(.mod), .amp, .pedal(.fx), .pedal(.delay1)]),
+        ("3-1", [.pedal(.booster), .pedal(.mod), .pedal(.fx), .amp, .pedal(.delay1)]),
+        ("4-1", [.pedal(.booster), .pedal(.mod), .pedal(.fx), .pedal(.delay1), .amp]),
+        ("2-2", [.pedal(.mod), .pedal(.booster), .amp, .pedal(.fx), .pedal(.delay1)]),
+        ("3-2", [.pedal(.mod), .pedal(.booster), .pedal(.fx), .amp, .pedal(.delay1)]),
+        ("4-2", [.pedal(.mod), .pedal(.booster), .pedal(.fx), .pedal(.delay1), .amp]),
+    ]
+
     /// Nil when we don't know the order.
     ///
     /// NOTE: the noise suppressor is not on the chain screen of the BOSS app. We put it first, for now that's a guess.
     public static func stages(of sound: Sound) -> [Stage]? {
         switch (sound.mode, sound[chain]) {
+        case let (.guitar, value) where guitarChains.indices.contains(value):
+            //these two are at the end in all of them.
+            [.pedal(.noise)] + guitarChains[value].road.flatMap { $0 == .amp ? aroundTheAmp(sound) : [$0] }
+                + [.pedal(.delay2), .pedal(.reverb)]
         case (.bass, 7):
             [.pedal(.noise), .pedal(.compressor), .pedal(.mod), .pedal(.booster)] + aroundTheAmp(sound) + afterTheAmp
         case (.bass, 8):
