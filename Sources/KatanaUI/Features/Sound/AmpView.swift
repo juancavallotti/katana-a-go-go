@@ -77,16 +77,9 @@ struct AmpView: View {
         .overlay(alignment: .topLeading) { logo }
         .overlay(alignment: .topTrailing) {
             if let knownMode {
-                VStack(alignment: .trailing, spacing: 6) {
-                    ModePlate(mode: knownMode, onTap: onModeTapped)
-                    skin.badge?
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: isCompact ? 110 : 170)
-                        .shadow(color: .black.opacity(0.7), radius: 3, y: 3)
-                        .accessibilityHidden(true)
-                }
-                .padding(12)
+                ModeBadge(mode: knownMode, onTap: onModeTapped)
+                    .frame(width: isCompact ? 110 : 170)
+                    .padding(12)
             }
         }
     }

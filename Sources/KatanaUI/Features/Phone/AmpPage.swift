@@ -75,22 +75,16 @@ struct AmpPage: View {
             bankButton("Previous bank", "chevron.left", by: -1)
             VStack(spacing: 1) {
                 if let knownMode {
-                    HStack(spacing: 4) {
-                        Text(knownMode.rawValue.uppercased())
-                        Image(systemName: "questionmark.circle").imageScale(.small)
-                    }
-                    .font(.subheadline.weight(.heavy))
+                    ModeBadge(mode: knownMode, onTap: onModeTapped).frame(height: 28)
                 }
                 Text("Bank \(selected.bank) of \(PresetSlot.all.count / PresetSlot.slotsPerBank)")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.overSkin)
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity)
+            //the badge is small for a finger, so the text under it opens the steps too.
             .contentShape(.rect)
             .onTapGesture(perform: onModeTapped)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Explains how to change between guitar and bass")
             bankButton("Next bank", "chevron.right", by: 1)
         }
     }
