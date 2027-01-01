@@ -7,6 +7,8 @@ struct PedalboardsView: View {
 
     let store: StoreOf<SoundFeature>
 
+    @Environment(\.skin) private var skin
+
     private static let headerHeight: CGFloat = 34
 
     private var mode: InstrumentMode { store.sound?.mode ?? .guitar }
@@ -42,14 +44,14 @@ struct PedalboardsView: View {
                         if let sound = store.sound {
                             //the raw number, the BOSS app could be naming them in another way.
                             Text("I don't know the order of this chain yet, the amp calls it number \(sound[SignalChain.chain])")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.overSkin)
                         }
                     }
                     board(rows[1], nil, pedalWidth: width) { EmptyView() }
                 }
             }
         }
-        .texture(Artwork.pedalboard)
+        .texture(skin.pedalboard)
         .sheet(item: Binding(
             get: { store.openPedal },
             set: { if $0 == nil { store.send(.pedalClosed) } }
@@ -114,7 +116,7 @@ struct PedalboardsView: View {
     private func title(_ text: String) -> some View {
         Text(text)
             .fontWeight(.semibold)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.overSkin)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, Self.gap)
     }

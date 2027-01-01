@@ -11,6 +11,8 @@ struct AmpPage: View {
     let layout: PhoneLayout
     var onModeTapped: () -> Void = {}
 
+    @Environment(\.skin) private var skin
+
     /// Nil until the amp tells us.
     private var knownMode: InstrumentMode? { sound.sound?.mode ?? presets.mode }
     private var mode: InstrumentMode { knownMode ?? .guitar }
@@ -32,7 +34,7 @@ struct AmpPage: View {
             jacks
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
-        .texture(Artwork.ampCovering)
+        .texture(skin.ampCovering)
     }
 
     // MARK: - The presets, like the buttons on the amp
@@ -55,7 +57,7 @@ struct AmpPage: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .texture(Artwork.ampGrille)
+        .texture(skin.ampGrille)
         .clipShape(.rect(cornerRadius: 10))
         .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.2)) }
     }
@@ -81,7 +83,7 @@ struct AmpPage: View {
                 }
                 Text("Bank \(selected.bank) of \(PresetSlot.all.count / PresetSlot.slotsPerBank)")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.overSkin)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(.rect)
@@ -157,7 +159,7 @@ struct AmpPage: View {
         .disabled(sound.sound == nil || sound.isReading || sound.isLookOnly)
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .texture(Artwork.ampPanel)
+        .texture(skin.ampPanel)
         .clipShape(.rect(cornerRadius: 10))
         .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.2)) }
     }
@@ -251,7 +253,7 @@ struct AmpPage: View {
             .position(x: x, y: jackY)
         Text(label)
             .font(.system(size: 11, weight: .bold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.overSkin)
             .position(x: x + (edge == 0 ? 32 : -34), y: jackY)
 
         if knowsTheOrder {

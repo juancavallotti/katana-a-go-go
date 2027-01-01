@@ -7,6 +7,7 @@ struct TunerView: View {
     let store: StoreOf<TunerFeature>
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.skin) private var skin
 
     private var note: Note? { store.note }
 
@@ -61,7 +62,7 @@ struct TunerView: View {
         }
         .padding(28)
         .frame(maxWidth: 720)
-        .texture(Artwork.ampCovering)
+        .texture(skin.ampCovering)
         .environment(\.colorScheme, .dark)
         .task { await store.send(.started).finish() }
     }

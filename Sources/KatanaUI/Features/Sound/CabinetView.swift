@@ -7,9 +7,11 @@ struct CabinetView: View {
 
     let store: StoreOf<SoundFeature>
 
+    @Environment(\.skin) private var skin
+
     var body: some View {
         VStack(spacing: 6) {
-            Artwork.cabinet
+            skin.cabinet
                 .resizable()
                 .scaledToFit()
                 //it's as dark as the amp, without this it gets lost.
@@ -32,14 +34,14 @@ struct CabinetView: View {
                 //the amp has nothing to set here, better to say it than to have people looking for the control.
                 Text("The cabinet can only be changed in guitar mode")
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.overSkin)
                     .multilineTextAlignment(.center)
             }
         }
         .padding(10)
         .frame(width: 170)
         .frame(maxHeight: .infinity)
-        .texture(Artwork.ampPanel)
+        .texture(skin.ampPanel)
         .clipShape(.rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.2)) }
     }
