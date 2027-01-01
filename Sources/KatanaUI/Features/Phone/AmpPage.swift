@@ -10,7 +10,9 @@ struct AmpPage: View {
     let sound: StoreOf<SoundFeature>
     let layout: PhoneLayout
 
-    private var mode: InstrumentMode { sound.sound?.mode ?? presets.mode ?? .guitar }
+    /// Nil until the amp tells us.
+    private var knownMode: InstrumentMode? { sound.sound?.mode ?? presets.mode }
+    private var mode: InstrumentMode { knownMode ?? .guitar }
     private var knowsTheOrder: Bool { sound.sound.flatMap(SignalChain.boards) != nil }
 
     //from the edge of the page to the middle of each jack.
@@ -68,10 +70,17 @@ struct AmpPage: View {
     private var bank: some View {
         HStack(spacing: 4) {
             bankButton("Previous bank", "chevron.left", by: -1)
-            Text("Bank \(selected.bank) of \(PresetSlot.all.count / PresetSlot.slotsPerBank)")
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
+            VStack(spacing: 1) {
+                if let knownMode {
+                    Text(knownMode.rawValue.uppercased())
+                        .font(.subheadline.weight(.heavy))
+                        .accessibilityLabel("\(knownMode.rawValue.capitalized) mode")
+                }
+                Text("Bank \(selected.bank) of \(PresetSlot.all.count / PresetSlot.slotsPerBank)")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
             bankButton("Next bank", "chevron.right", by: 1)
         }
     }

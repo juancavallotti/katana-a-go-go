@@ -9,7 +9,9 @@ struct AmpView: View {
     /// Without the handle, to leave more room for the pedals.
     var isCompact = false
 
-    private var mode: InstrumentMode { sound.sound?.mode ?? presets.mode ?? .guitar }
+    /// Nil until the amp tells us.
+    private var knownMode: InstrumentMode? { sound.sound?.mode ?? presets.mode }
+    private var mode: InstrumentMode { knownMode ?? .guitar }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -70,6 +72,9 @@ struct AmpView: View {
         .clipShape(.rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.12)) }
         .overlay(alignment: .topLeading) { logo }
+        .overlay(alignment: .topTrailing) {
+            if let knownMode { ModePlate(mode: knownMode).padding(12) }
+        }
     }
 
     private var logo: some View {
