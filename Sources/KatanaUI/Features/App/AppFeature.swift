@@ -23,6 +23,8 @@ struct AppFeature {
         @Presents var tuner: TunerFeature.State?
         /// Nil when there's nothing from an AI agent in this sound.
         var agentWork: AgentWork?
+        /// While we explain how to change modes, the one the amp had when we started. Nil when nobody asked.
+        var leavingMode: InstrumentMode?
 
         //a real amp starts locked, somebody has to say that it's fine to change things on it.
         @Shared(.appStorage("controlsUnlocked")) var isUnlocked = false
@@ -50,6 +52,8 @@ struct AppFeature {
         case agentAsked(AgentCall)
         case agentUndoTapped
         case agentKeepTapped
+        case modeTapped
+        case modeHelpClosed
         case tunerTapped
         case tuner(PresentationAction<TunerFeature.Action>)
     }
@@ -123,6 +127,19 @@ struct AppFeature {
                 state.$isUnlocked.withLock { $0 = false }
                 //a new connection is the simplest way to be sure.
                 return state.source.map { .send(.connectTapped($0)) } ?? .none
+
+            case .modeTapped:
+                state.leavingMode = state.sound.sound?.mode ?? state.presets.mode
+                return .none
+
+            case .modeHelpClosed:
+                state.leavingMode = nil
+                return .none
+
+            case let .presets(.ampFound(mode)):
+                //it came back in the other one, so the steps did their job.
+                if let leaving = state.leavingMode, leaving != mode { state.leavingMode = nil }
+                return .none
 
             case .tunerTapped:
                 guard state.isConnected, state.tuner == nil, let source = state.source else { return .none }

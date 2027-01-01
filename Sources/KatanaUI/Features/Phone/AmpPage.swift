@@ -9,6 +9,7 @@ struct AmpPage: View {
     let presets: StoreOf<PresetsFeature>
     let sound: StoreOf<SoundFeature>
     let layout: PhoneLayout
+    var onModeTapped: () -> Void = {}
 
     /// Nil until the amp tells us.
     private var knownMode: InstrumentMode? { sound.sound?.mode ?? presets.mode }
@@ -72,15 +73,22 @@ struct AmpPage: View {
             bankButton("Previous bank", "chevron.left", by: -1)
             VStack(spacing: 1) {
                 if let knownMode {
-                    Text(knownMode.rawValue.uppercased())
-                        .font(.subheadline.weight(.heavy))
-                        .accessibilityLabel("\(knownMode.rawValue.capitalized) mode")
+                    HStack(spacing: 4) {
+                        Text(knownMode.rawValue.uppercased())
+                        Image(systemName: "questionmark.circle").imageScale(.small)
+                    }
+                    .font(.subheadline.weight(.heavy))
                 }
                 Text("Bank \(selected.bank) of \(PresetSlot.all.count / PresetSlot.slotsPerBank)")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(.rect)
+            .onTapGesture(perform: onModeTapped)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Explains how to change between guitar and bass")
             bankButton("Next bank", "chevron.right", by: 1)
         }
     }

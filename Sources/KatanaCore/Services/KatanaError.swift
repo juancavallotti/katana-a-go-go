@@ -15,7 +15,8 @@ extension KatanaError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .noAnswer:
-            "The amp is connected but it's not answering. Is Boss Tone Studio open? Close it and try again."
+            //while it's in the menu to choose the mode it's connected but it doesn't answer anything.
+            "The amp is connected but it's not answering. If you were changing between guitar and bass, turn it off and on one more time. If not, close Boss Tone Studio and try again."
         case .disconnected:
             "The amp got disconnected."
         case .lookOnly:

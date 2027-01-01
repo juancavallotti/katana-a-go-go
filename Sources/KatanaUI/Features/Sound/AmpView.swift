@@ -8,6 +8,7 @@ struct AmpView: View {
     let sound: StoreOf<SoundFeature>
     /// Without the handle, to leave more room for the pedals.
     var isCompact = false
+    let onModeTapped: () -> Void
 
     /// Nil until the amp tells us.
     private var knownMode: InstrumentMode? { sound.sound?.mode ?? presets.mode }
@@ -73,7 +74,7 @@ struct AmpView: View {
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.12)) }
         .overlay(alignment: .topLeading) { logo }
         .overlay(alignment: .topTrailing) {
-            if let knownMode { ModePlate(mode: knownMode).padding(12) }
+            if let knownMode { ModePlate(mode: knownMode, onTap: onModeTapped).padding(12) }
         }
     }
 

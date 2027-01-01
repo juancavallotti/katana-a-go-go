@@ -56,6 +56,7 @@ public struct KatanaPhoneView: View {
         .sheet(item: Binding(get: { sound.openPedal }, set: { if $0 == nil { sound.send(.pedalClosed) } })) {
             PhonePedalSheet(pedal: $0, store: sound)
         }
+        .modeHelp(store)
         //once the amp is here there's nothing left to pair.
         .onChange(of: store.isConnected) { if $1 { isPairing = false } }
         .task { store.send(.connectTapped(firstSource)) }
@@ -67,7 +68,7 @@ public struct KatanaPhoneView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 0) {
                 BoardPage(store: sound, route: .beforeTheAmp, layout: layout).id(Page.firstBoard)
-                AmpPage(presets: presets, sound: sound, layout: layout).id(Page.amp)
+                AmpPage(presets: presets, sound: sound, layout: layout, onModeTapped: { store.send(.modeTapped) }).id(Page.amp)
                 BoardPage(store: sound, route: .afterTheAmp, layout: layout).id(Page.secondBoard)
             }
             .scrollTargetLayout()

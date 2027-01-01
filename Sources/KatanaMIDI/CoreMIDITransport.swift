@@ -8,12 +8,15 @@ public final class CoreMIDITransport: AmpTransport, @unchecked Sendable {
     public enum Failure: LocalizedError, Equatable {
 
         case ampNotFound
+        case noMIDI
         case coreMIDI(step: String, status: OSStatus)
 
         public var errorDescription: String? {
             switch self {
             case .ampNotFound:
                 "I can't find the Katana. Is it on and plugged in, or paired over Bluetooth?"
+            case .noMIDI:
+                "The MIDI of this device is not working for the app. Close it, wait 10 seconds and open it again."
             case let .coreMIDI(step, status):
                 "Could not \(step), Core MIDI says \(status)."
             }
@@ -33,8 +36,16 @@ public final class CoreMIDITransport: AmpTransport, @unchecked Sendable {
 
     /// Connects to the first Katana it finds.
     public static func firstKatana() throws -> CoreMIDITransport {
-        guard let port = MIDIPort.katanas().first else { throw Failure.ampNotFound }
+        guard let port = MIDIPort.katanas().first else { throw isMIDIWorking ? Failure.ampNotFound : .noMIDI }
         return try CoreMIDITransport(port: port)
+    }
+
+    /// Without MIDI the list of ports is empty too, and we don't want to send people to look at their cable for that.
+    private static var isMIDIWorking: Bool {
+        var client = MIDIClientRef()
+        guard MIDIClientCreateWithBlock("Katana a Go Go check" as CFString, &client, nil) == noErr else { return false }
+        MIDIClientDispose(client)
+        return true
     }
 
     public init(port: MIDIPort) throws {

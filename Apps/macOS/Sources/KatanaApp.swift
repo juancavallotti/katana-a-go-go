@@ -4,6 +4,14 @@ import KatanaUI
 import SwiftUI
 
 @main
+enum Launch {
+
+    static func main() {
+        KatanaRootView.prepare()
+        KatanaApp.main()
+    }
+}
+
 struct KatanaApp: App {
 
     //macOS brings its own window to pair midi devices, so we don't have to build one.

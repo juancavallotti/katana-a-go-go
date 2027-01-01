@@ -3,13 +3,25 @@ import SwiftUI
 
 /// Says if the amp is in guitar or bass mode, like a plate screwed to the grille.
 ///
-/// To change modes the amp has to be turned off and on, so this is not a button.
+/// We can't change the mode from here, it's done with the buttons of the amp. What it does is to explain how.
 struct ModePlate: View {
 
     let mode: InstrumentMode
+    let onTap: () -> Void
 
     var body: some View {
-        Label(mode.rawValue.uppercased(), systemImage: "guitars.fill")
+        Button(action: onTap) { plate }
+            .buttonStyle(.plain)
+            .help("How to change between guitar and bass")
+            .accessibilityLabel("\(mode.rawValue.capitalized) mode")
+            .accessibilityHint("Explains how to change between guitar and bass")
+    }
+
+    private var plate: some View {
+        HStack(spacing: 8) {
+            Label(mode.rawValue.uppercased(), systemImage: "guitars.fill")
+            Image(systemName: "questionmark.circle").imageScale(.small)
+        }
             .font(.callout.weight(.heavy))
             .foregroundStyle(.black)
             .padding(.horizontal, 12)
@@ -20,7 +32,6 @@ struct ModePlate: View {
                     .fill(Color(white: 0.85))
                     .shadow(color: .black, radius: 2, y: 2)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(mode.rawValue.capitalized) mode")
+            .contentShape(.rect)
     }
 }
