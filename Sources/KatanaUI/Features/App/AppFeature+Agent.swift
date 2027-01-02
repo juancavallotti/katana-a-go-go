@@ -8,6 +8,11 @@ extension AppFeature {
 
     func answer(_ call: AgentCall, _ state: inout State) -> Effect<Action> {
 
+        //saying hi doesn't need an amp.
+        guard call.request != .hello else {
+            call.answer(AgentReply("Hi!"))
+            return .none
+        }
         guard state.isConnected else {
             call.answer(.problem("There's no amp connected. Ask the person to plug it in with the app open."))
             return .none
@@ -18,6 +23,9 @@ extension AppFeature {
         }
 
         switch call.request {
+        case .hello:
+            return .none
+
         case .look:
             call.answer(AgentReply(sound.description(preset: presetName(state, sound)).text))
             return .none

@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import Foundation
 import KatanaCore
 
 /// The root: owns the connection and hands what the amp says to whoever cares.
@@ -23,6 +24,10 @@ struct AppFeature {
         @Presents var tuner: TunerFeature.State?
         /// Nil when there's nothing from an AI agent in this sound.
         var agentWork: AgentWork?
+        /// Nil if we couldn't open it, then there's only the program.
+        var agentURL: String?
+        /// Nil if none came since the app is open.
+        var agentLastSeen: Date?
         /// While we explain how to change modes, the one the amp had when we started. Nil when nobody asked.
         var leavingMode: InstrumentMode?
 
@@ -52,6 +57,7 @@ struct AppFeature {
         case sound(SoundFeature.Action)
         case monitor(MonitorFeature.Action)
         case appOpened
+        case agentURLOpened(String)
         case agentAsked(AgentCall)
         case agentUndoTapped
         case agentKeepTapped
@@ -66,6 +72,7 @@ struct AppFeature {
     @Dependency(\.ampClient) var ampClient
     @Dependency(\.agentClient) var agentClient
     @Dependency(\.continuousClock) var clock
+    @Dependency(\.date.now) var now
 
     var body: some ReducerOf<Self> {
         Scope(state: \.presets, action: \.presets) {
@@ -81,12 +88,22 @@ struct AppFeature {
             switch action {
             case .appOpened:
                 return .run { send in
-                    for await call in try agentClient.calls() { await send(.agentAsked(call)) }
+                    for await news in try agentClient.news() {
+                        switch news {
+                        case let .opened(url): await send(.agentURLOpened(url))
+                        case let .asked(call): await send(.agentAsked(call))
+                        }
+                    }
                 } catch: { _, _ in
                     //another copy of the app has the agents, and everything else works the same without them.
                 }
 
+            case let .agentURLOpened(url):
+                state.agentURL = url
+                return .none
+
             case let .agentAsked(call):
+                state.agentLastSeen = now
                 return answer(call, &state)
 
             case .agentUndoTapped:

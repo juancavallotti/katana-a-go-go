@@ -30,6 +30,15 @@ public struct KatanaRootView: View {
             detail
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
+                        SaveControl(
+                            presets: store.scope(state: \.presets, action: \.presets),
+                            sound: store.scope(state: \.sound, action: \.sound)
+                        )
+                    }
+                    #if os(macOS)
+                    ToolbarItem(placement: .primaryAction) { AgentControl(store: store) }
+                    #endif
+                    ToolbarItem(placement: .primaryAction) {
                         MonitorControl(store: store.scope(state: \.monitor, action: \.monitor), source: store.source)
                             .disabled(!store.isConnected)
                     }

@@ -21,13 +21,15 @@ Besides the 30 presets of the amp, the app has My Sounds: save what you are hear
 
 The app comes with an MCP server, so an AI agent can see the sound that's playing, change it and explain what it did. You see the knobs move, and one button undoes all of it. It can also find and load your sounds, and save a new one when you like the result. It never touches the presets on the amp, and it only works while the app is open.
 
-With Claude Code, run this once:
+Click on AI Agent in the app: it has the URL of the server ready to copy, and the command for Claude Code. When an agent gets there it tells you. The URL only works on your own computer and it has a private key inside, so keep it to yourself.
+
+Some agents can only start a program, and for those there's this one:
 
 ```bash
 claude mcp add --scope user katana -- "/Applications/Katana a Go Go.app/Contents/MacOS/katana-mcp"
 ```
 
-For other agents, point them to that same program. In the app, Amp > Connect an AI Agent has both ready to copy. Then ask for something like "make it warmer, with a bit of room".
+ Then ask for something like "make it warmer, with a bit of room".
 
 ## On the iPhone
 
