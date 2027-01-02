@@ -81,13 +81,16 @@ struct BoardPage: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                Picker("Chain", selection: Binding(
+                let picker = Picker("Chain", selection: Binding(
                     get: { sound[SignalChain.chain] },
                     set: { store.send(.changed(SignalChain.chain, $0)) }
                 )) {
                     ForEach(chains, id: \.value) { Text($0.name).tag($0.value) }
                 }
-                .pickerStyle(.segmented)
+                //the seven of the guitar don't fit side by side on a phone.
+                Group {
+                    if chains.count > 2 { picker.pickerStyle(.menu) } else { picker.pickerStyle(.segmented) }
+                }
                 .fixedSize()
                 .disabled(store.isReading || store.isLookOnly)
             }

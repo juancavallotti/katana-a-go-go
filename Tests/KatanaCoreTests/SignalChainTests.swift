@@ -22,6 +22,28 @@ struct SignalChainTests {
         #expect(first.suffix(4) == second.suffix(4))
     }
 
+    /// Also from the BOSS app, in the order of its list.
+    static let guitarChains: [(name: String, before: [Pedal], after: [Pedal])] = [
+        ("Chain 1", [.booster], [.mod, .fx, .delay1]),
+        ("Chain 2-1", [.booster, .mod], [.fx, .delay1]),
+        ("Chain 3-1", [.booster, .mod, .fx], [.delay1]),
+        ("Chain 4-1", [.booster, .mod, .fx, .delay1], []),
+        ("Chain 2-2", [.mod, .booster], [.fx, .delay1]),
+        ("Chain 3-2", [.mod, .booster, .fx], [.delay1]),
+        ("Chain 4-2", [.mod, .booster, .fx, .delay1], []),
+    ]
+
+    @Test(arguments: 0..<7) func guitarChainsAreLikeInTheBossApp(value: Int) throws {
+
+        let expected = Self.guitarChains[value]
+        #expect(SignalChain.chains(for: .guitar)[value] == (value, expected.name))
+
+        //the EQs stay before the amp in this sound.
+        let boards = try #require(SignalChain.boards(of: sound(.guitar, chain: value)))
+        #expect(boards.before == [.noise] + expected.before + [.eq1, .eq2])
+        #expect(boards.after == expected.after + [.delay2, .reverb])
+    }
+
     @Test func theEQsGoOnEitherSideOfTheAmp() throws {
 
         var bass = sound(.bass, chain: 7)
@@ -34,10 +56,12 @@ struct SignalChainTests {
 
     @Test func noPedalGetsLostInAChain() throws {
 
-        for (value, _) in SignalChain.chains(for: .bass) {
-            let stages = try #require(SignalChain.stages(of: sound(.bass, chain: value)))
-            #expect(Set(stages) == Set(Pedal.board(for: .bass).map { .pedal($0) } + [.amp]))
-            #expect(stages.count == Set(stages).count)
+        for mode in InstrumentMode.allCases {
+            for (value, _) in SignalChain.chains(for: mode) {
+                let stages = try #require(SignalChain.stages(of: sound(mode, chain: value)))
+                #expect(Set(stages) == Set(Pedal.board(for: mode).map { .pedal($0) } + [.amp]))
+                #expect(stages.count == Set(stages).count)
+            }
         }
     }
 
@@ -50,12 +74,10 @@ struct SignalChainTests {
         let second = try #require(SignalChain.boards(of: sound(.bass, chain: 8)))
         #expect(!second.before.contains(.mod))
         #expect(second.after.first == .mod)
-
-        #expect(SignalChain.boards(of: sound(.guitar, chain: 2)) == nil)
     }
 
     @Test func weDontMakeUpAnOrder() {
-        #expect(SignalChain.stages(of: sound(.guitar, chain: 2)) == nil)
+        #expect(SignalChain.stages(of: sound(.guitar, chain: 7)) == nil)
         #expect(SignalChain.stages(of: sound(.bass, chain: 0)) == nil)
     }
 
