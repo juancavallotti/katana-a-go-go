@@ -28,6 +28,7 @@ struct AgentTests {
             $0.ampClient.setParameter = { parameter, value in sent.withValue { $0[parameter] = value } }
             $0.ampClient.value = { parameter in sent.value[parameter] ?? 0 }
             $0.continuousClock = ImmediateClock()
+            $0.date = .constant(Date(timeIntervalSince1970: 1_000))
         }
         ret.exhaustivity = .off
         return (ret, sent)
@@ -42,6 +43,16 @@ struct AgentTests {
 
     private func gain(_ value: Int) -> AgentRequest {
         .change(summary: "Gain \(value)", [AgentChange(section: "Amp", setting: "Gain", value: .number(Double(value)))])
+    }
+
+    /// Connecting the agent is the part that can go wrong, so the person sees that it got here even without an amp.
+    @Test func weKnowWhenAnAgentCame() async {
+
+        let (store, _) = store()
+        #expect(store.state.agentLastSeen == nil)
+        await store.send(.disconnectTapped).finish()
+        #expect(await ask(.hello, store)?.isProblem == false)
+        #expect(store.state.agentLastSeen == Date(timeIntervalSince1970: 1_000))
     }
 
     /// Two rounds from the agent with the person in the middle. Undoing goes back to before the first one, and what the

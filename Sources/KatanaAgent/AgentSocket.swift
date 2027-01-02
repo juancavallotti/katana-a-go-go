@@ -39,8 +39,7 @@ public enum AgentSocket {
         defer { close(door) }
 
         //the app answers right away, unless something is really wrong.
-        var patience = timeval(tv_sec: 10, tv_usec: 0)
-        setsockopt(door, SOL_SOCKET, SO_RCVTIMEO, &patience, socklen_t(MemoryLayout<timeval>.size))
+        Plumbing.prepare(door, patience: 10)
 
         guard let question = try? JSONEncoder().encode(request), send(question, to: door),
               let line = readLine(from: door), let ret = try? JSONDecoder().decode(AgentReply.self, from: line)
@@ -53,7 +52,7 @@ public enum AgentSocket {
     /// Listens until the listener goes away. When there are two copies of the app open, the first one keeps the agents.
     public static func listen(
         at path: String = defaultPath, answer: @escaping @Sendable (AgentRequest) async -> AgentReply
-    ) throws -> Listener {
+    ) throws -> AgentListener {
 
         if let other = connect(to: path) {
             close(other)
@@ -72,39 +71,12 @@ public enum AgentSocket {
             close(door)
             throw Failure.couldNotOpen
         }
-        return Listener(door: door, path: path, answer: answer)
-    }
-
-    public final class Listener: @unchecked Sendable {
-
-        private let source: any DispatchSourceRead
-
-        fileprivate init(door: Int32, path: String, answer: @escaping @Sendable (AgentRequest) async -> AgentReply) {
-
-            source = DispatchSource.makeReadSource(fileDescriptor: door, queue: DispatchQueue(label: "agents"))
-            source.setEventHandler {
-                let guest = accept(door, nil, nil)
-                guard guest >= 0 else { return }
-                //each one waits in its own thread, a slow one doesn't stop the rest.
-                Thread.detachNewThread { AgentSocket.attend(guest, answer) }
-            }
-            source.setCancelHandler {
-                close(door)
-                unlink(path)
-            }
-            source.resume()
-        }
-
-        deinit { source.cancel() }
-
-        public func stop() { source.cancel() }
+        return AgentListener(door: door, whenClosed: { unlink(path) }) { attend($0, answer) }
     }
 
     private static func attend(_ guest: Int32, _ answer: @escaping @Sendable (AgentRequest) async -> AgentReply) {
 
-        prepare(guest)
-        var patience = timeval(tv_sec: 10, tv_usec: 0)
-        setsockopt(guest, SOL_SOCKET, SO_RCVTIMEO, &patience, socklen_t(MemoryLayout<timeval>.size))
+        Plumbing.prepare(guest, patience: 10)
 
         guard let line = readLine(from: guest) else {
             close(guest)
@@ -127,18 +99,11 @@ public enum AgentSocket {
     private static func connect(to path: String) -> Int32? {
         let ret = socket(AF_UNIX, SOCK_STREAM, 0)
         guard ret >= 0 else { return nil }
-        prepare(ret)
         guard withAddress(of: path, { Darwin.connect(ret, $0, $1) }) == 0 else {
             close(ret)
             return nil
         }
         return ret
-    }
-
-    /// Without this, writing to somebody who left closes the whole app.
-    private static func prepare(_ socket: Int32) {
-        var yes: Int32 = 1
-        setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
     }
 
     private static func withAddress(of path: String, _ body: (UnsafePointer<sockaddr>, socklen_t) -> Int32) -> Int32 {
@@ -155,23 +120,15 @@ public enum AgentSocket {
     }
 
     private static func send(_ data: Data, to socket: Int32) -> Bool {
-        var rest = data + [UInt8(ascii: "\n")]
-        while !rest.isEmpty {
-            let sent = rest.withUnsafeBytes { write(socket, $0.baseAddress, $0.count) }
-            guard sent > 0 else { return false }
-            rest = Data(rest.dropFirst(sent))
-        }
-        return true
+        Plumbing.send(data + [UInt8(ascii: "\n")], to: socket)
     }
 
     private static func readLine(from socket: Int32) -> Data? {
         var ret = Data()
-        var piece = [UInt8](repeating: 0, count: 65_536)
         while ret.count < longestLine {
-            let count = read(socket, &piece, piece.count)
-            guard count > 0 else { return nil }
-            if let end = piece[..<count].firstIndex(of: UInt8(ascii: "\n")) { return ret + piece[..<end] }
-            ret += piece[..<count]
+            guard let piece = Plumbing.read(from: socket) else { return nil }
+            if let end = piece.firstIndex(of: UInt8(ascii: "\n")) { return ret + piece[..<end] }
+            ret += piece
         }
         return nil
     }

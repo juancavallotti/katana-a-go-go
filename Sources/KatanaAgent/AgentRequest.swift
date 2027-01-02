@@ -2,6 +2,8 @@
 /// is not here on purpose.
 public enum AgentRequest: Equatable, Codable, Sendable {
 
+    /// An agent just started and has nothing to ask yet. It's for the app to tell the person that the connection works.
+    case hello
     case look
     /// The summary is for the person, it shows up in the app.
     case change(summary: String, [AgentChange])

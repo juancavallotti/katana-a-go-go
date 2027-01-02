@@ -32,9 +32,7 @@ public struct MCPServer: Sendable {
         let asked = meta?["io.modelcontextprotocol/protocolVersion"]
         if let asked {
             guard asked == .string(Self.version) else {
-                return failure(-32022, "Unsupported protocol version", id: id, data: [
-                    "supported": .array(([Self.version] + Self.olderVersions).map { .string($0) }), "requested": asked,
-                ])
+                return unsupported(asked, id: id)
             }
             guard meta?["io.modelcontextprotocol/clientCapabilities"] != nil else {
                 return failure(-32602, "Missing io.modelcontextprotocol/clientCapabilities", id: id)
@@ -63,6 +61,7 @@ public struct MCPServer: Sendable {
     private func result(of method: String, params: JSON) throws -> [String: JSON] {
         switch method {
         case "initialize":
+            sayHello()
             //we agree to the version they ask for if we know it, and if not they decide what to do with ours.
             let asked = params["protocolVersion"]?.string ?? ""
             return [
@@ -70,6 +69,7 @@ public struct MCPServer: Sendable {
                 "capabilities": ["tools": [:]], "serverInfo": Self.me, "instructions": .string(Self.instructions),
             ]
         case "server/discover":
+            sayHello()
             return [
                 "supportedVersions": .array(([Self.version] + Self.olderVersions).map { .string($0) }),
                 "capabilities": ["tools": [:]], "instructions": .string(Self.instructions),
@@ -85,6 +85,9 @@ public struct MCPServer: Sendable {
             throw Problem(code: -32601, text: "I don't know \(method)")
         }
     }
+
+    /// If the app is closed there's nobody to greet, and the agent finds out when it asks for something.
+    private func sayHello() { _ = try? ask(.hello) }
 
     private func call(_ params: JSON) throws -> [String: JSON] {
 
@@ -134,7 +137,13 @@ public struct MCPServer: Sendable {
         }
     }
 
-    private func failure(_ code: Int, _ text: String, id: JSON, data: JSON? = nil) -> String {
+    func unsupported(_ version: JSON, id: JSON) -> String {
+        failure(-32022, "Unsupported protocol version", id: id, data: [
+            "supported": .array(([Self.version] + Self.olderVersions).map { .string($0) }), "requested": version,
+        ])
+    }
+
+    func failure(_ code: Int, _ text: String, id: JSON, data: JSON? = nil) -> String {
         var error: [String: JSON] = ["code": .number(Double(code)), "message": .string(text)]
         error["data"] = data
         return (["jsonrpc": "2.0", "id": id, "error": .object(error)] as JSON).text

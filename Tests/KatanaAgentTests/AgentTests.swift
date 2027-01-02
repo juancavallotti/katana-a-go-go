@@ -74,6 +74,7 @@ struct MCPServerTests {
 
     private let server = MCPServer { request in
         switch request {
+        case .hello: AgentReply("hi")
         case .look: AgentReply("a sound")
         case let .change(summary, changes): AgentReply("\(summary) \(changes.count)")
         case .undo: throw AgentSocket.Failure.appIsClosed
@@ -176,5 +177,74 @@ struct AgentSocketTests {
 
     @Test func knowsWhenNobodyIsHome() {
         #expect(throws: AgentSocket.Failure.appIsClosed) { try AgentSocket.ask(.look, at: path) }
+    }
+}
+
+struct AgentWebTests {
+
+    private let desk = AgentWebDesk(server: MCPServer { _ in AgentReply("a sound") }, port: 1234, key: "abc")
+    private let look = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_sound"}}"#
+    private let modernLook = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_sound","_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}"#
+
+    private func status(
+        _ body: String, method: String = "POST", path: String = "/mcp/abc", host: String = "127.0.0.1:1234", _ headers: [String: String] = [:]
+    ) -> Int {
+        desk.answer(WebRequest(method: method, path: path, headers: headers.merging(["host": host]) { $1 }, body: body)).status
+    }
+
+    /// This is the one that matters: a page on the internet must never get to the amp.
+    @Test func webPagesStayOut() {
+        #expect(status(look) == 200)
+        #expect(status(look, ["origin": "https://example.com"]) == 403)
+        #expect(status(look, ["origin": "null"]) == 403)
+        #expect(status(look, ["origin": "http://localhost:1234"]) == 403)
+        #expect(status(look, host: "example.com:1234") == 403)
+        #expect(status(look, host: "127.0.0.1") == 403)
+        #expect(status(look, path: "/mcp") == 404)
+        #expect(status(look, path: "/mcp/abd") == 404)
+        #expect(status("", method: "OPTIONS") == 405)
+        #expect(status("", method: "GET") == 405)
+    }
+
+    @Test func theOlderAgentsComeWithoutTheNewHeaders() {
+        #expect(status(look, ["mcp-protocol-version": "2025-11-25"]) == 200)
+        #expect(status(look, ["mcp-protocol-version": "1900-01-01"]) == 400)
+        #expect(status(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#) == 202)
+        #expect(status(#"{"jsonrpc":"2.0","id":1,"method":"make/coffee"}"#) == 200)
+        #expect(status("hello") == 400)
+        #expect(status("[\(look)]") == 400)
+    }
+
+    @Test func theHeadersHaveToMatchTheMessage() {
+        let headers = ["mcp-protocol-version": "2026-07-28", "mcp-method": "tools/call", "mcp-name": "get_sound"]
+        #expect(status(modernLook, headers) == 200)
+        #expect(status(modernLook, headers.merging(["mcp-name": "=?base64?Z2V0X3NvdW5k?="]) { $1 }) == 200)
+        #expect(status(modernLook, headers.merging(["mcp-name": "undo_changes"]) { $1 }) == 400)
+        #expect(status(modernLook, headers.merging(["mcp-method": "ping"]) { $1 }) == 400)
+        #expect(status(modernLook) == 400)
+        #expect(status(look, headers) == 400)
+    }
+
+    /// The real thing, with the plumbing.
+    @Test func goesThereAndBack() async throws {
+
+        let port = UInt16.random(in: 20_000...30_000)
+        let listener = try AgentWeb.listen(on: port, key: "abc") { _ in AgentReply(String(repeating: "sound ", count: 50_000)) }
+        defer { listener.stop() }
+
+        var request = URLRequest(url: try #require(URL(string: "http://127.0.0.1:\(port)/mcp/abc")))
+        request.httpMethod = "POST"
+        request.httpBody = Data(look.utf8)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+        #expect(data.count > 300_000)
+    }
+
+    @Test func theKeyStaysTheSame() throws {
+        let file = URL.temporaryDirectory.appending(components: UUID().uuidString, "agent-key")
+        let key = try AgentKey.load(from: file)
+        #expect(key.count == 32)
+        #expect(try AgentKey.load(from: file) == key)
+        #expect(try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.posixPermissions] as? Int == 0o600)
     }
 }

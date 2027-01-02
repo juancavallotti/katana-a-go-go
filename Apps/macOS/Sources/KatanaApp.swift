@@ -62,34 +62,6 @@ struct KatanaApp: App {
         NSApp.activate()
     }
 
-    /// The program inside of the app that the agents start.
-    private var agentTool: String { Bundle.main.bundleURL.appending(path: "Contents/MacOS/katana-mcp").path(percentEncoded: false) }
-
-    private func showAgentHelp() {
-
-        let alert = NSAlert()
-        alert.messageText = "Let an AI agent help with your sound"
-        alert.informativeText = """
-            It can see the sound that's playing, change it while it explains what it does, and undo everything in one step. \
-            Your saved presets are never touched.
-
-            For Claude Code, copy the command and run it in a terminal, once. Any other agent that speaks MCP can use the \
-            program itself. Then keep this app open, and ask for the sound you want.
-            """
-        alert.addButton(withTitle: "Copy the Claude Code command")
-        alert.addButton(withTitle: "Copy the path of the program")
-        alert.addButton(withTitle: "Cancel")
-
-        let copied: String? = switch alert.runModal() {
-        case .alertFirstButtonReturn: "claude mcp add --scope user katana -- \"\(agentTool)\""
-        case .alertSecondButtonReturn: agentTool
-        default: nil
-        }
-        guard let copied else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(copied, forType: .string)
-    }
-
     var body: some Scene {
         Window(name, id: "main") {
             KatanaRootView(simulated: simulatedMode)
@@ -102,7 +74,7 @@ struct KatanaApp: App {
             }
             CommandMenu("Amp") {
                 Button("Pair over Bluetooth...") { bluetoothWindow.showWindow(nil) }
-                Button("Connect an AI Agent...") { showAgentHelp() }
+                AgentMenuItem()
             }
         }
     }

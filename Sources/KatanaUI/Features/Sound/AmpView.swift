@@ -129,8 +129,8 @@ struct AmpView: View {
                 if mode == .bass { shapePicker }
                 Button("Undo changes") { presets.send(.reloadTapped) }
                     .disabled(!sound.isEdited)
-                Button("Save sound...") { isSaving = true }
-                    .keyboardShortcut("s")
+                Button("Save as new...") { isSaving = true }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(presets.loading != nil)
             }
             .fixedSize()
