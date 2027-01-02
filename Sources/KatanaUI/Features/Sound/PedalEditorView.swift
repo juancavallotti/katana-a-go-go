@@ -8,6 +8,8 @@ struct PedalEditorView: View {
     let pedal: Pedal
     let store: StoreOf<SoundFeature>
 
+    @Environment(\.skin) private var skin
+
     var body: some View {
         let sound = store.sound ?? Sound()
 
@@ -26,7 +28,7 @@ struct PedalEditorView: View {
                 .padding(24)
                 .frame(width: 380)
                 .frame(maxHeight: .infinity)
-                .texture(Artwork.pedalboard)
+                .texture(skin.pedalboard)
 
                 Divider()
 

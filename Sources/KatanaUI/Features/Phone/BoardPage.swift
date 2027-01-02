@@ -10,6 +10,8 @@ struct BoardPage: View {
     let route: CableRoute
     let layout: PhoneLayout
 
+    @Environment(\.skin) private var skin
+
     private static let titleHeight: CGFloat = 36
 
     var body: some View {
@@ -47,7 +49,7 @@ struct BoardPage: View {
             }
         }
         .frame(width: layout.size.width, height: layout.size.height)
-        .texture(Artwork.pedalboard)
+        .texture(skin.pedalboard)
         .animation(.default, value: board.spots)
     }
 
@@ -79,7 +81,7 @@ struct BoardPage: View {
                 //the raw number, the BOSS app could be naming them in another way.
                 Text("I don't know the order of chain \(sound[SignalChain.chain]) yet")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.overSkin)
             } else {
                 let picker = Picker("Chain", selection: Binding(
                     get: { sound[SignalChain.chain] },
@@ -109,7 +111,7 @@ struct BoardPage: View {
             }
             Image(systemName: route.farSymbol)
                 .font(.system(size: 15))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.overSkin)
                 .position(x: board.farEnd.x == 0 ? 15 : board.farEnd.x - 15, y: board.farEnd.y + 24)
         }
         .allowsHitTesting(false)

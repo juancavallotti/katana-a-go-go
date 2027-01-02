@@ -31,6 +31,9 @@ struct AppFeature {
 
         var isLookOnly: Bool { source == .hardware && !isUnlocked }
 
+        /// Nil until the amp tells us.
+        var mode: InstrumentMode? { sound.sound?.mode ?? presets.mode }
+
         var isConnected: Bool {
             if case .connected = connection { true } else { false }
         }
@@ -129,7 +132,7 @@ struct AppFeature {
                 return state.source.map { .send(.connectTapped($0)) } ?? .none
 
             case .modeTapped:
-                state.leavingMode = state.sound.sound?.mode ?? state.presets.mode
+                state.leavingMode = state.mode
                 return .none
 
             case .modeHelpClosed:

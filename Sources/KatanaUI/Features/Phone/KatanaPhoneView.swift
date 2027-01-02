@@ -57,6 +57,7 @@ public struct KatanaPhoneView: View {
             PhonePedalSheet(pedal: $0, store: sound)
         }
         .modeHelp(store)
+        .environment(\.skin, Skin(mode: store.mode))
         //once the amp is here there's nothing left to pair.
         .onChange(of: store.isConnected) { if $1 { isPairing = false } }
         .task { store.send(.connectTapped(firstSource)) }

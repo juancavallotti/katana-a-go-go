@@ -10,6 +10,8 @@ struct AmpView: View {
     var isCompact = false
     let onModeTapped: () -> Void
 
+    @Environment(\.skin) private var skin
+
     /// Nil until the amp tells us.
     private var knownMode: InstrumentMode? { sound.sound?.mode ?? presets.mode }
     private var mode: InstrumentMode { knownMode ?? .guitar }
@@ -34,7 +36,7 @@ struct AmpView: View {
         .padding(.top, isCompact ? 18 : 10)
         .padding(.bottom, isCompact ? 18 : 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .texture(Artwork.ampCovering)
+        .texture(skin.ampCovering)
         .overlay { corners }
     }
 
@@ -47,7 +49,7 @@ struct AmpView: View {
             VStack(spacing: 2) {
                 Text(presets.selected?.label ?? "–")
                     .font(.headline.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.overSkin)
                 Text(name)
                     .font(.system(size: 34, weight: .semibold))
                     .lineLimit(1)
@@ -55,7 +57,7 @@ struct AmpView: View {
                 HStack(spacing: 8) {
                     if sound.isReading { ProgressView().controlSize(.small) }
                     Text(status)
-                        .foregroundStyle(presets.problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                        .foregroundStyle(presets.problem == nil ? AnyShapeStyle(.overSkin) : AnyShapeStyle(.orange))
                 }
                 .font(.callout)
                 .frame(height: 20)
@@ -69,12 +71,16 @@ struct AmpView: View {
         .labelStyle(.iconOnly)
         .controlSize(.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .texture(Artwork.ampGrille)
+        .texture(skin.ampGrille)
         .clipShape(.rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.12)) }
         .overlay(alignment: .topLeading) { logo }
         .overlay(alignment: .topTrailing) {
-            if let knownMode { ModePlate(mode: knownMode, onTap: onModeTapped).padding(12) }
+            if let knownMode {
+                ModeBadge(mode: knownMode, onTap: onModeTapped)
+                    .frame(width: isCompact ? 110 : 170)
+                    .padding(12)
+            }
         }
     }
 
@@ -130,7 +136,7 @@ struct AmpView: View {
         .disabled(sound.sound == nil || sound.isReading || sound.isLookOnly)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .texture(Artwork.ampPanel)
+        .texture(skin.ampPanel)
         .clipShape(.rect(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.2)) }
     }
@@ -139,7 +145,7 @@ struct AmpView: View {
         VStack(spacing: 6) {
             Text(label)
                 .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.overSkin)
             Artwork.ampJack
                 .resizable()
                 .scaledToFit()

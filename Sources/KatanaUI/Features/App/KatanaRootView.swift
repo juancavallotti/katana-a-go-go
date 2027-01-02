@@ -44,6 +44,7 @@ public struct KatanaRootView: View {
         }
         .sheet(item: $store.scope(state: \.tuner, action: \.tuner)) { TunerView(store: $0) }
         .modeHelp(store)
+        .environment(\.skin, Skin(mode: store.mode))
         .task {
             store.send(.appOpened)
             store.send(.connectTapped(firstSource))

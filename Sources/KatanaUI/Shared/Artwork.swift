@@ -45,7 +45,7 @@ enum Artwork {
     /// How many normal pedals fit in a wide one.
     static let widePedalWidth: CGFloat = 2.3
 
-    private static func image(_ name: String) -> Image {
+    static func image(_ name: String) -> Image {
         Image(name, bundle: .module)
     }
 }
