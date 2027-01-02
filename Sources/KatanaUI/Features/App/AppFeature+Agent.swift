@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import Foundation
 import KatanaAgent
 import KatanaCore
 
@@ -52,7 +53,80 @@ extension AppFeature {
             }
             call.answer(AgentReply("Done, everything you changed is how it was before."))
             return undoAgent(&state)
+
+        case let .list(search, source):
+            call.answer(AgentReply(list(state, search, source).text))
+            return .none
+
+        case let .load(id, losingChanges):
+            guard !state.isLookOnly else {
+                call.answer(.problem("The app is in look only mode. The person can press \"Unlock controls\" in the app to allow changes."))
+                return .none
+            }
+            guard let tone = tone(id, in: state.presets), let name = state.presets.name(of: tone) else {
+                call.answer(.problem("There's no sound with the id \"\(id)\" in this mode. list_sounds has all of them."))
+                return .none
+            }
+            guard losingChanges || !state.sound.isEdited else {
+                call.answer(.problem("""
+                    Nothing was loaded, the sound that's playing has changes that are not saved. Ask the person if they want to \
+                    keep them with save_sound, or lose them with discard_changes.
+                    """))
+                return .none
+            }
+            call.answer(AgentReply("Loading \"\(name)\", it takes a couple of seconds. Then get_sound has all its settings."))
+            //if it's the one that's playing, this is how its changes go away.
+            return .send(.presets(tone == state.presets.selected ? .reloadTapped : .tapped(tone)))
+
+        case let .save(name):
+            let name = state.presets.library.freeName(name, for: sound.mode)
+            call.answer(AgentReply("Saved in My Sounds as \"\(name)\"."))
+            return .send(.presets(.saved(name: name, sound)))
         }
+    }
+
+    // MARK: - The sounds in words
+
+    private func list(_ state: State, _ search: String, _ source: AgentSource) -> JSON {
+
+        //the same search as the person has, on a copy so their list doesn't move.
+        var presets = state.presets
+        presets.search = search
+        presets.filter = switch source {
+        case .all: .all
+        case .amp: .amp
+        case .mySounds: .mine
+        case .favorites: .favorites
+        }
+
+        func describe(_ tone: PresetsFeature.Tone) -> JSON {
+            ["id": .string(id(of: tone)), "name": .string(presets.name(of: tone) ?? "not read yet"), "favorite": .bool(presets.isFavorite(tone))]
+        }
+
+        var ret: [String: JSON] = [
+            "mySounds": .array(presets.visibleSounds.map { describe(.mine($0.id)) }),
+            "banks": .array(presets.visibleBanks.map {
+                ["bank": .string($0.name), "presets": .array($0.presets.map { describe(.preset($0.slot)) })]
+            }),
+        ]
+        if let mode = state.mode { ret["instrument"] = .string(mode.rawValue) }
+        if let selected = state.presets.selected {
+            ret["playing"] = ["id": .string(id(of: selected)), "hasUnsavedChanges": .bool(state.sound.isEdited)]
+        }
+        return .object(ret)
+    }
+
+    private func id(of tone: PresetsFeature.Tone) -> String {
+        switch tone {
+        case let .preset(slot): slot.label
+        case let .mine(id): id.uuidString
+        }
+    }
+
+    private func tone(_ id: String, in presets: PresetsFeature.State) -> PresetsFeature.Tone? {
+        if let slot = PresetSlot(label: id) { return .preset(slot) }
+        guard let id = UUID(uuidString: id), let saved = presets.library[id], saved.mode == presets.mode else { return nil }
+        return .mine(id)
     }
 
     func undoAgent(_ state: inout State) -> Effect<Action> {
@@ -66,6 +140,6 @@ extension AppFeature {
     }
 
     private func presetName(_ state: State, _ sound: Sound) -> String {
-        [state.presets.current?.label, sound.name].compactMap { $0 }.joined(separator: " ")
+        [state.presets.selectedLabel, state.presets.selectedName ?? sound.name].compactMap { $0 }.joined(separator: " ")
     }
 }

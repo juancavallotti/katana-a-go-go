@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import Foundation
 import KatanaCore
 import KatanaMIDI
 import Testing
@@ -27,8 +28,8 @@ struct AppFeatureTests {
         #expect(store.state.presets.current == PresetSlot.all[0])
         #expect(store.state.presets.presets.allSatisfy { $0.name != nil })
 
-        await store.send(.presets(.presetTapped(last)))
-        await store.receive(.presets(.loadFinished(last)))
+        await store.send(.presets(.tapped(.preset(last))))
+        await store.receive(.presets(.loadFinished(.preset(last))))
         #expect(store.state.presets.current == last)
 
         //the knobs have to show the new preset, and going back throws away what we moved.
@@ -64,7 +65,7 @@ struct AppFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.presets(.presetTapped(PresetSlot.all[1])))
+        await store.send(.presets(.tapped(.preset(PresetSlot.all[1]))))
         await store.receive(.sound(.presetIsChanging))
         #expect(store.state.sound.isReading)
 
@@ -76,37 +77,45 @@ struct AppFeatureTests {
         #expect(!store.state.sound.isReading)
 
         //tapping the one that's playing goes nowhere, so there's nothing to wait for.
-        await store.send(.presets(.presetTapped(PresetSlot.all[1])))
+        await store.send(.presets(.tapped(.preset(PresetSlot.all[1]))))
         #expect(!store.state.sound.isReading)
     }
 
-    /// Star a sound with another chain, leave, come back, and it should be like we left it.
-    @Test func theStarKeepsTheChain() async {
+    /// Save a sound with another chain, leave, come back, and it should be like we left it. And the preset it came from
+    /// has to stay like the amp has it.
+    @Test func ourSoundsKeepTheChain() async {
 
         let store = TestStore(initialState: AppFeature.State()) { AppFeature() } withDependencies: {
             $0.ampClient = .liveValue
             $0.continuousClock = TestClock()
+            $0.uuid = .incrementing
         }
         store.exhaustivity = .off
         store.timeout = .seconds(5)
         let slots = PresetSlot.all
 
         await store.send(.connectTapped(.simulated(.bass)))
-        await store.receive(.presets(.nameRead(slots[29], "Bass 10-C")))
+        await store.receive(.presets(.nameRead(slots[29], "Bass C-10")))
 
         await store.send(.sound(.changed(SignalChain.chain, 8)))
-        await store.send(.presets(.favoriteTapped(slots[0])))
-        await store.receive(\.presets.soundKept)
+        #expect(store.state.sound.isEdited)
+        await store.send(.presets(.saved(name: "Other chain", store.state.sound.sound!)))
         #expect(!store.state.sound.isEdited)
 
-        await store.send(.presets(.presetTapped(slots[2])))
+        await store.send(.presets(.tapped(.preset(slots[0]))))
         await store.receive(\.sound.soundRead)
         #expect(store.state.sound.sound?[SignalChain.chain] == 7)
 
-        await store.send(.presets(.presetTapped(slots[0])))
+        await store.send(.presets(.tapped(.mine(UUID(0)))))
         await store.receive(\.sound.soundRead)
         #expect(store.state.sound.sound?[SignalChain.chain] == 8)
         #expect(store.state.presets.problem == nil)
+        #expect(store.state.presets.selectedName == "Other chain")
+
+        //we still hear it, but now it's not saved anywhere.
+        await store.send(.presets(.deleted(UUID(0))))
+        await store.receive(.presets(.playingSoundDeleted))
+        #expect(store.state.sound.isEdited)
 
         await store.send(.disconnectTapped)
         await store.finish()
@@ -162,7 +171,7 @@ struct AppFeatureTests {
 
         await store.send(.connectTapped(.simulated(.bass)))
         await store.receive(.presets(.ampFound(.bass)))
-        await store.receive(.presets(.nameRead(PresetSlot.all[29], "Bass 10-C")))
+        await store.receive(.presets(.nameRead(PresetSlot.all[29], "Bass C-10")))
         #expect(store.state.sound.sound?.mode == .bass)
 
         await store.send(.disconnectTapped)
@@ -247,7 +256,7 @@ struct AppFeatureTests {
         #expect(wasLookOnly.value == true)
 
         //with the lock on, asking for a preset does nothing. If it tried, the test would fail because loadPreset is not faked.
-        await store.send(.presets(.presetTapped(PresetSlot.all[3])))
+        await store.send(.presets(.tapped(.preset(PresetSlot.all[3]))))
         #expect(store.state.presets.loading == nil)
 
         await store.send(.unlockTapped)

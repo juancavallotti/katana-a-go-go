@@ -171,13 +171,13 @@ public struct KatanaPhoneView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(presetName), \(status)")
-        .accessibilityHint("Shows all the presets")
+        .accessibilityHint("Shows all the sounds")
 
         barButton("Next preset", "chevron.right") { store.send(.presets(.nextTapped)) }
             .disabled(store.isLookOnly)
         let isFavorite = store.presets.selected.map(store.presets.isFavorite) ?? false
         barButton(isFavorite ? "Remove from favorites" : "Add to favorites", isFavorite ? "star.fill" : "star") {
-            if let slot = store.presets.selected { store.send(.presets(.favoriteTapped(slot))) }
+            if let tone = store.presets.selected { store.send(.presets(.favoriteTapped(tone))) }
         }
         barButton("Tuner", "tuningfork") { store.send(.tunerTapped) }
         barButton("More", "ellipsis") { isShowingMore = true }
@@ -210,12 +210,12 @@ public struct KatanaPhoneView: View {
     }
 
     private var presetName: String {
-        store.presets.selected.flatMap { store.presets.presets[id: $0]?.name } ?? store.sound.sound?.name ?? "…"
+        store.presets.selectedName ?? store.sound.sound?.name ?? "…"
     }
 
     private var status: String {
         if let problem = store.presets.problem { return problem }
-        let slot = store.presets.selected?.label ?? "–"
+        let slot = store.presets.selectedLabel ?? "–"
         if store.sound.isReading { return "\(slot) · Loading..." }
         if store.sound.isChangeLost { return "The amp didn't keep that change" }
         return store.sound.isEdited ? "\(slot) · Changed" : slot

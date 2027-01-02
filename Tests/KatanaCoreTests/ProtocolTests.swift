@@ -16,7 +16,7 @@ struct ProtocolTests {
     }
 
     @Test func encodesLoadingAPreset() {
-        let message = RolandMessage.data(address: AmpMemoryMap.currentMemory, bytes: [3]) //2-A
+        let message = RolandMessage.data(address: AmpMemoryMap.currentMemory, bytes: [3]) //A-2
         #expect(message.bytes.hexString == "F0 41 10 01 05 0D 12 00 00 00 00 03 7D F7")
     }
 

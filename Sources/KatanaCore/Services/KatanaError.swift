@@ -26,7 +26,7 @@ extension KatanaError: LocalizedError {
         case let .presetDidNotLoad(slot):
             "The amp didn't switch to \(slot.label)."
         case .soundDidNotStick:
-            "The amp didn't take all the settings of your favorite."
+            "The amp didn't take all the settings of that sound."
         }
     }
 }

@@ -44,6 +44,7 @@ extension KatanaClient {
     /// Only the differences are sent. It's fine to cancel this and load something else.
     public func play(_ sound: Sound) async throws {
 
+        dropQueuedChanges()
         for change in sound.changes(from: try await activeSound()) {
             try Task.checkCancellation()
             try write(change.bytes, to: change.address)

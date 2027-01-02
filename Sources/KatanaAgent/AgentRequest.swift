@@ -1,11 +1,22 @@
-/// What an AI agent can ask from the app. Saving is not here on purpose: an agent works on the sound that's playing, and
-/// what to keep is up to the person.
+/// What an AI agent can ask from the app. It can add sounds to the library, but replacing or deleting the ones of the person
+/// is not here on purpose.
 public enum AgentRequest: Equatable, Codable, Sendable {
 
     case look
     /// The summary is for the person, it shows up in the app.
     case change(summary: String, [AgentChange])
     case undo
+    case list(search: String, AgentSource)
+    /// The id is one of those that `list` gives.
+    case load(id: String, losingChanges: Bool)
+    case save(name: String)
+}
+
+public enum AgentSource: String, CaseIterable, Codable, Sendable {
+    case all
+    case amp
+    case mySounds = "my_sounds"
+    case favorites
 }
 
 public struct AgentChange: Equatable, Codable, Sendable {

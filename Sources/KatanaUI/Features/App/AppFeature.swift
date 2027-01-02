@@ -227,20 +227,18 @@ struct AppFeature {
                 guard state.presets.mode != sound.mode else { return .none }
                 return .send(.presets(.ampFound(sound.mode)))
 
-            case .presets(.presetTapped), .presets(.reloadTapped), .presets(.nextTapped), .presets(.previousTapped):
+            case .presets(.tapped), .presets(.reloadTapped), .presets(.nextTapped), .presets(.previousTapped):
                 //sometimes there's nowhere to go, like tapping the one that's playing.
                 return state.presets.loading == nil ? .none : .send(.sound(.presetIsChanging))
 
-            case let .presets(.favoriteTapped(slot)):
-                //the star keeps what we are hearing. For the other presets there's nothing to hear yet.
-                guard state.presets.isFavorite(slot), state.presets.selected == slot, state.presets.loading == nil,
-                      !state.sound.isReading, let sound = state.sound.sound
-                else { return .none }
-                return .send(.presets(.soundKept(slot, sound)))
-
-            case let .presets(.soundKept(_, sound)):
+            case let .presets(.saved(_, sound)), let .presets(.updated(sound)):
                 //from here on this is what the changes are compared to.
                 state.sound.original = sound
+                return .none
+
+            case .presets(.playingSoundDeleted):
+                //we still hear it but it's nowhere else, so it counts as something that's not saved.
+                state.sound.original = nil
                 return .none
 
             case .presets, .sound, .monitor, .tuner:

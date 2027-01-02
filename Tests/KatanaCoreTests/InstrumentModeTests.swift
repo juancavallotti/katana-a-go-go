@@ -29,7 +29,7 @@ struct InstrumentModeTests {
         let client = KatanaClient(transport: amp, timing: KatanaClientTests.fast, lookOnly: true)
         try await client.connect()
 
-        #expect(try await client.name(of: PresetSlot.all[4], in: .bass) == "Bass 2-B")
+        #expect(try await client.name(of: PresetSlot.all[4], in: .bass) == "Bass B-2")
         await client.set(AmpPanel.gain, to: 3)
         await #expect(throws: KatanaError.lookOnly) { try await client.load(PresetSlot.all[1]) }
         await client.disconnect()
