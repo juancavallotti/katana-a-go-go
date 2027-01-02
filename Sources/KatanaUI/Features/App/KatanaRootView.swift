@@ -16,6 +16,11 @@ public struct KatanaRootView: View {
         MIDIWatcher.start()
     }
 
+    #if os(macOS)
+    /// The first thing the app has to do, before it shows anything.
+    public static func prepare() { MIDIWatcher.startOrBeginAgain() }
+    #endif
+
     public var body: some View {
         NavigationSplitView {
             PresetListView(store: store.scope(state: \.presets, action: \.presets))
@@ -38,6 +43,7 @@ public struct KatanaRootView: View {
                 }
         }
         .sheet(item: $store.scope(state: \.tuner, action: \.tuner)) { TunerView(store: $0) }
+        .modeHelp(store)
         .task {
             store.send(.appOpened)
             store.send(.connectTapped(firstSource))
@@ -61,7 +67,8 @@ public struct KatanaRootView: View {
         case .connected:
             RigView(
                 presets: store.scope(state: \.presets, action: \.presets),
-                sound: store.scope(state: \.sound, action: \.sound)
+                sound: store.scope(state: \.sound, action: \.sound),
+                onModeTapped: { store.send(.modeTapped) }
             )
             .safeAreaInset(edge: .top, spacing: 0) {
                 if store.isLookOnly {

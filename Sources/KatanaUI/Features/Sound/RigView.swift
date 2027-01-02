@@ -7,6 +7,7 @@ struct RigView: View {
 
     let presets: StoreOf<PresetsFeature>
     let sound: StoreOf<SoundFeature>
+    let onModeTapped: () -> Void
 
     private static let minHeight: CGFloat = 860
 
@@ -16,7 +17,7 @@ struct RigView: View {
             let height = max(geometry.size.height, Self.minHeight)
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
-                    AmpView(presets: presets, sound: sound, isCompact: height < 960)
+                    AmpView(presets: presets, sound: sound, isCompact: height < 960, onModeTapped: onModeTapped)
                         .frame(height: max(height * 0.38, 310))
                     PedalboardsView(store: sound)
                         .frame(maxHeight: .infinity)

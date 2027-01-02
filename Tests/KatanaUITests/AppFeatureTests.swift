@@ -197,6 +197,34 @@ struct AppFeatureTests {
         await store.finish()
     }
 
+    /// The steps have to be there while the amp is off, and leave by themselves when it comes back in the other mode.
+    @Test func theModeStepsStayUntilTheAmpComesBackInTheOtherOne() async {
+
+        var guitar = Sound()
+        guitar[AmpPanel.type] = AmpPanel.types(for: .guitar)[0].value
+        var state = AppFeature.State(connection: .connected(ampName: "KATANA:GO"))
+        state.sound.sound = guitar
+        state.presets.mode = .guitar
+
+        let store = TestStore(initialState: state) { AppFeature() } withDependencies: {
+            $0.ampClient.currentSlot = { nil }
+            $0.ampClient.presetName = { _, _ in "A preset" }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.modeTapped) { $0.leavingMode = .guitar }
+        await store.send(.ampLeft)
+        #expect(store.state.leavingMode == .guitar)
+
+        //somebody can get lost and come back to where it was.
+        await store.send(.presets(.ampFound(.guitar)))
+        #expect(store.state.leavingMode == .guitar)
+
+        await store.send(.presets(.ampFound(.bass)))
+        #expect(store.state.leavingMode == nil)
+        await store.finish()
+    }
+
     @Test func aRealAmpStartsLocked() async {
 
         let wasLookOnly = LockIsolated<Bool?>(nil)
