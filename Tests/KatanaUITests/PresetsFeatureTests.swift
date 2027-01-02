@@ -64,9 +64,9 @@ struct PresetsFeatureTests {
         }
 
         await store.send(.tapped(.preset(slots[2]))) { $0.loading = .preset(slots[2]) }
-        await store.receive(.loadFailed("The amp didn't switch to 1-C.")) {
+        await store.receive(.loadFailed("The amp didn't switch to C-1.")) {
             $0.loading = nil
-            $0.problem = "The amp didn't switch to 1-C."
+            $0.problem = "The amp didn't switch to C-1."
         }
         await store.receive(.ampIsOn(slots[0]))
     }
@@ -173,13 +173,14 @@ struct PresetsFeatureTests {
         await store.send(.saved(name: "Warm lead", guitar(gain: 1)))
         await store.send(.saved(name: "Jazz", guitar(gain: 2)))
         await store.send(.favoriteTapped(.mine(UUID(1))))
-        #expect(store.state.visibleBanks.map(\.number) == Array(1...10))
+        #expect(store.state.visibleBanks.map(\.name) == ["A", "B", "C"])
+        #expect(store.state.visibleBanks[0].presets.map(\.slot.index) == Array(stride(from: 0, to: 30, by: 3)))
 
         await store.send(.binding(.set(\.search, "LEAD ")))
         #expect(store.state.visiblePresets.map(\.slot) == [slots[12]])
         #expect(store.state.visibleSounds.map(\.name) == ["Warm lead"])
 
-        await store.send(.binding(.set(\.search, "5-a")))
+        await store.send(.binding(.set(\.search, "5a")))
         #expect(store.state.visiblePresets.map(\.slot) == [slots[12]])
 
         await store.send(.binding(.set(\.search, "")))

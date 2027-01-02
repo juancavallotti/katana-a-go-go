@@ -123,18 +123,18 @@ struct AgentTests {
         await store.send(.presets(.nameRead(PresetSlot.all[12], "FLAT")))
 
         await store.send(.sound(.changed(AmpPanel.bass, 70))).finish()
-        #expect(await ask(.load(id: "5-A", losingChanges: false), store)?.isProblem == true)
+        #expect(await ask(.load(id: "A-5", losingChanges: false), store)?.isProblem == true)
         #expect(loaded.value.isEmpty)
-        #expect(await ask(.load(id: "5-A", losingChanges: true), store)?.isProblem == false)
+        #expect(await ask(.load(id: "A-5", losingChanges: true), store)?.isProblem == false)
         #expect(loaded.value == [PresetSlot.all[12]])
     }
 
     @Test func doesNotLoadWhatIsNotThere() async {
         let (store, _) = store()
-        #expect(await ask(.load(id: "11-A", losingChanges: true), store)?.isProblem == true)
+        #expect(await ask(.load(id: "A-11", losingChanges: true), store)?.isProblem == true)
 
         let (locked, _) = self.store(source: .hardware, unlocked: false)
         await locked.send(.presets(.nameRead(PresetSlot.all[0], "FLAT")))
-        #expect(await ask(.load(id: "1-A", losingChanges: true), locked)?.isProblem == true)
+        #expect(await ask(.load(id: "A-1", losingChanges: true), locked)?.isProblem == true)
     }
 }

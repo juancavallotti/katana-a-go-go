@@ -62,7 +62,7 @@ struct SoundInWordsTests {
     }
 
     @Test func describesTheSound() {
-        let words = sound(.bass).description(preset: "1-A FLAT")
+        let words = sound(.bass).description(preset: "A-1 FLAT")
         #expect(words["instrument"] == "bass")
         let amp = words["sections"]?.array?.first
         #expect(amp?["name"] == "Amp")
@@ -131,8 +131,8 @@ struct MCPServerTests {
 
         #expect(try text(call("list_sounds", "{}")) == "all ")
         #expect(try text(call("list_sounds", #"{"search":"lead","source":"my_sounds"}"#)) == "mySounds lead")
-        #expect(try text(call("load_sound", #"{"id":"5-A"}"#)) == "5-A false")
-        #expect(try text(call("load_sound", #"{"id":"5-A","discard_changes":true}"#)) == "5-A true")
+        #expect(try text(call("load_sound", #"{"id":"A-5"}"#)) == "A-5 false")
+        #expect(try text(call("load_sound", #"{"id":"A-5","discard_changes":true}"#)) == "A-5 true")
         #expect(try text(call("save_sound", #"{"name":"Warm"}"#)) == "Warm")
         #expect(try call("save_sound", #"{"name":" "}"#)["error"]?["code"] == -32602)
         #expect(try call("list_sounds", #"{"source":"fridge"}"#)["error"]?["code"] == -32602)

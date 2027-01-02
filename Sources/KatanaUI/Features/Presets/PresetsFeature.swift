@@ -57,7 +57,7 @@ struct PresetsFeature {
 
         var selectedName: String? { selected.flatMap(name) }
 
-        /// "5-A", or where it comes from when it's one of ours.
+        /// "A-5", or where it comes from when it's one of ours.
         var selectedLabel: String? {
             switch selected {
             case let .preset(slot): slot.label
@@ -73,16 +73,21 @@ struct PresetsFeature {
             }
         }
 
-        var visiblePresets: [Preset] {
+        var visibleBanks: [Bank] {
             guard filter != .mine else { return [] }
-            return presets.filter {
-                (filter != .favorites || isFavorite(.preset($0.slot))) && matches([$0.name ?? "", $0.slot.label, "Bank \($0.slot.bank)"])
+            //somebody looking for "A-5" wants that one, and not every name with a 5 in it.
+            let wanted = PresetSlot(label: search)
+            return PresetSlot.banks.map { name in
+                Bank(name: name, presets: presets.filter {
+                    $0.slot.bank == name && (filter != .favorites || isFavorite(.preset($0.slot)))
+                        && ($0.slot == wanted || matches([$0.name ?? "", "Bank \(name)"]))
+                })
             }
+            .filter { !$0.presets.isEmpty }
         }
 
-        var visibleBanks: [Bank] {
-            Dictionary(grouping: visiblePresets, by: \.slot.bank).sorted { $0.key < $1.key }.map { Bank(number: $0.key, presets: $0.value) }
-        }
+        /// In the same order as the list, one bank after the other.
+        var visiblePresets: [Preset] { visibleBanks.flatMap(\.presets) }
 
         var visibleSounds: [SavedSound] {
             guard filter != .amp, let mode else { return [] }
@@ -105,10 +110,10 @@ struct PresetsFeature {
     }
 
     struct Bank: Equatable, Identifiable {
-        let number: Int
+        let name: String
         let presets: [Preset]
 
-        var id: Int { number }
+        var id: String { name }
     }
 
     enum Action: BindableAction, Equatable {

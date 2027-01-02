@@ -25,8 +25,8 @@ struct PresetListView: View {
                 }
             }
             ForEach(store.visibleBanks) { bank in
-                Section("Bank \(bank.number)") {
-                    ForEach(bank.presets) { row(.preset($0.slot), letter: $0.slot.letter, name: $0.name) }
+                Section("Bank \(bank.name)") {
+                    ForEach(bank.presets) { row(.preset($0.slot), number: $0.slot.number, name: $0.name) }
                 }
             }
         }
@@ -78,9 +78,9 @@ struct PresetListView: View {
         }
     }
 
-    private func row(_ tone: PresetsFeature.Tone, letter: String? = nil, name: String?) -> some View {
+    private func row(_ tone: PresetsFeature.Tone, number: Int? = nil, name: String?) -> some View {
         SoundRow(
-            letter: letter,
+            number: number,
             name: name ?? "…",
             isLoading: store.loading == tone,
             isFavorite: store.state.isFavorite(tone),
@@ -113,7 +113,7 @@ struct PresetListView: View {
 
 private struct SoundRow: View {
 
-    let letter: String?
+    let number: Int?
     let name: String
     let isLoading: Bool
     let isFavorite: Bool
@@ -121,11 +121,11 @@ private struct SoundRow: View {
 
     var body: some View {
         HStack {
-            if let letter {
-                Text(letter)
-                    .font(.callout.weight(.semibold))
+            if let number {
+                Text("\(number)")
+                    .font(.callout.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .frame(width: 18, alignment: .leading)
+                    .frame(width: 20, alignment: .leading)
             }
 
             Text(name)

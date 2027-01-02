@@ -32,10 +32,9 @@ struct PhonePresetsSheet: View {
                             }
                         }
                     }
-                    if !presets.visiblePresets.isEmpty {
-                        //there are three in each row, so every row is a bank.
-                        title("On the Amp")
-                        grid { ForEach(presets.visiblePresets) { cell(.preset($0.slot), label: $0.slot.label, name: $0.name) } }
+                    ForEach(presets.visibleBanks) { bank in
+                        title("Bank \(bank.name)")
+                        grid { ForEach(bank.presets) { cell(.preset($0.slot), label: $0.slot.label, name: $0.name) } }
                     }
                     if presets.visibleSounds.isEmpty && presets.visiblePresets.isEmpty { nothing }
                 }

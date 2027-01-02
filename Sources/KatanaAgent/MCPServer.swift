@@ -146,7 +146,7 @@ public struct MCPServer: Sendable {
         how it sounds. Start with get_sound. Make a few changes at a time and explain in plain words what each one does \
         and why. Be careful with big jumps in level or gain, they may be wearing headphones. Your changes are only \
         on the sound that's playing, and undo_changes takes them all back. The amp has 30 presets for guitar and 30 for \
-        bass, in banks of three, and they are read only for you. The app also has My Sounds, the library of the person: \
+        bass, in the banks A, B and C with slots 1 to 10, and they are read only for you. The app also has My Sounds, the library of the person: \
         when they like a result, offer to keep it there with save_sound. list_sounds and load_sound go through both. \
         Changing between guitar and bass mode is done on the amp itself, and the app explains how if they click the \
         metal guitar or bass.
@@ -225,7 +225,7 @@ public struct MCPServer: Sendable {
             "inputSchema": [
                 "type": "object",
                 "properties": [
-                    "search": ["type": "string", "description": "Part of the name, or a place like \"5-A\" or \"Bank 5\""],
+                    "search": ["type": "string", "description": "Part of the name, or a place like \"A-5\" or \"Bank A\""],
                     "source": [
                         "type": "string", "enum": .array(AgentSource.allCases.map { .string($0.rawValue) }),
                         "description": "Where to look, everywhere if it's missing",

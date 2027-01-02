@@ -106,7 +106,7 @@ extension AppFeature {
         var ret: [String: JSON] = [
             "mySounds": .array(presets.visibleSounds.map { describe(.mine($0.id)) }),
             "banks": .array(presets.visibleBanks.map {
-                ["bank": .number(Double($0.number)), "presets": .array($0.presets.map { describe(.preset($0.slot)) })]
+                ["bank": .string($0.name), "presets": .array($0.presets.map { describe(.preset($0.slot)) })]
             }),
         ]
         if let mode = state.mode { ret["instrument"] = .string(mode.rawValue) }
@@ -124,7 +124,7 @@ extension AppFeature {
     }
 
     private func tone(_ id: String, in presets: PresetsFeature.State) -> PresetsFeature.Tone? {
-        if let slot = PresetSlot.all.first(where: { $0.label == id.uppercased() }) { return .preset(slot) }
+        if let slot = PresetSlot(label: id) { return .preset(slot) }
         guard let id = UUID(uuidString: id), let saved = presets.library[id], saved.mode == presets.mode else { return nil }
         return .mine(id)
     }

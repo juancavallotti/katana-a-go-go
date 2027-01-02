@@ -95,7 +95,7 @@ struct AppFeatureTests {
         let slots = PresetSlot.all
 
         await store.send(.connectTapped(.simulated(.bass)))
-        await store.receive(.presets(.nameRead(slots[29], "Bass 10-C")))
+        await store.receive(.presets(.nameRead(slots[29], "Bass C-10")))
 
         await store.send(.sound(.changed(SignalChain.chain, 8)))
         #expect(store.state.sound.isEdited)
@@ -171,7 +171,7 @@ struct AppFeatureTests {
 
         await store.send(.connectTapped(.simulated(.bass)))
         await store.receive(.presets(.ampFound(.bass)))
-        await store.receive(.presets(.nameRead(PresetSlot.all[29], "Bass 10-C")))
+        await store.receive(.presets(.nameRead(PresetSlot.all[29], "Bass C-10")))
         #expect(store.state.sound.sound?.mode == .bass)
 
         await store.send(.disconnectTapped)

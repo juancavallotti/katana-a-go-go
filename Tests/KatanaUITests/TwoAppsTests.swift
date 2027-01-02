@@ -36,7 +36,7 @@ struct TwoAppsTests {
         store.timeout = .seconds(5)
 
         await store.send(.connectTapped(.simulated(.bass)))
-        await store.receive(.presets(.nameRead(PresetSlot.all[29], "Bass 10-C")))
+        await store.receive(.presets(.nameRead(PresetSlot.all[29], "Bass C-10")))
         return Device(store: store, clock: clock)
     }
 
@@ -86,7 +86,7 @@ struct TwoAppsTests {
         //only one of them hears about this one.
         amp.pressPresetButton(PresetSlot.all[7])
         for device in [phone, computer] {
-            await device.wait("the new preset") { $0.presets.current == PresetSlot.all[7] && $0.sound.sound?.name == "Bass 3-B" }
+            await device.wait("the new preset") { $0.presets.current == PresetSlot.all[7] && $0.sound.sound?.name == "Bass B-3" }
         }
         await leave(computer, phone)
     }

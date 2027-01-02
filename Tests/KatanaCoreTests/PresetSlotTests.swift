@@ -5,9 +5,17 @@ struct PresetSlotTests {
 
     @Test func labelsMatchTheAmp() {
         #expect(PresetSlot.all.count == 30)
-        #expect(PresetSlot.all[0].label == "1-A")
-        #expect(PresetSlot.all[3].label == "2-A")
-        #expect(PresetSlot.all[29].label == "10-C")
+        #expect(PresetSlot.all[0].label == "A-1")
+        #expect(PresetSlot.all[3].label == "A-2")
+        #expect(PresetSlot.all[29].label == "C-10")
+    }
+
+    /// The label is how the agents ask for one, so it has to come back to the same place.
+    @Test func understandsItsOwnLabels() {
+        for slot in PresetSlot.all { #expect(PresetSlot(label: slot.label) == slot) }
+        #expect(PresetSlot(label: "10c") == PresetSlot.all[29])
+        #expect(PresetSlot(label: "A-11") == nil)
+        #expect(PresetSlot(label: "") == nil)
     }
 
     @Test func rejectsWhatIsNotAGuitarPreset() {

@@ -44,14 +44,14 @@ struct AmpPage: View {
             if layout.isLandscape {
                 HStack(spacing: 16) {
                     logo.frame(width: 180)
-                    bank.frame(width: 200)
-                    letters
+                    number.frame(width: 200)
+                    banks
                 }
             } else {
                 VStack(spacing: 6) {
                     logo.frame(maxHeight: .infinity)
-                    bank
-                    letters
+                    number
+                    banks
                 }
             }
         }
@@ -70,14 +70,14 @@ struct AmpPage: View {
             .accessibilityLabel("Katana a go²")
     }
 
-    private var bank: some View {
+    private var number: some View {
         HStack(spacing: 4) {
-            bankButton("Previous bank", "chevron.left", by: -1)
+            slotButton("Previous slot", "chevron.left", by: -1)
             VStack(spacing: 1) {
                 if let knownMode {
                     ModeBadge(mode: knownMode, onTap: onModeTapped).frame(height: 28)
                 }
-                Text("Bank \(selected.bank) of \(PresetSlot.all.count / PresetSlot.slotsPerBank)")
+                Text("Slot \(selected.number) of \(PresetSlot.all.count / PresetSlot.banks.count)")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.overSkin)
             }
@@ -85,14 +85,14 @@ struct AmpPage: View {
             //the badge is small for a finger, so the text under it opens the steps too.
             .contentShape(.rect)
             .onTapGesture(perform: onModeTapped)
-            bankButton("Next bank", "chevron.right", by: 1)
+            slotButton("Next slot", "chevron.right", by: 1)
         }
     }
 
-    private func bankButton(_ name: String, _ symbol: String, by banks: Int) -> some View {
+    private func slotButton(_ name: String, _ symbol: String, by slots: Int) -> some View {
         Button {
             let count = PresetSlot.all.count
-            load(PresetSlot.all[(selected.index + banks * PresetSlot.slotsPerBank + count) % count])
+            load(PresetSlot.all[(selected.index + slots * PresetSlot.banks.count + count) % count])
         } label: {
             Image(systemName: symbol)
                 .font(.title3.weight(.semibold))
@@ -104,12 +104,12 @@ struct AmpPage: View {
         .accessibilityLabel(name)
     }
 
-    private var letters: some View {
+    private var banks: some View {
         HStack(spacing: 10) {
-            ForEach(PresetSlot.all.filter { $0.bank == selected.bank }) { slot in
+            ForEach(PresetSlot.all.filter { $0.number == selected.number }) { slot in
                 let isSelected = presets.selected == .preset(slot)
                 Button { load(slot) } label: {
-                    Text(slot.letter)
+                    Text(slot.bank)
                         .font(.title3.weight(.heavy))
                         .foregroundStyle(isSelected ? .black : .white)
                         .frame(maxWidth: .infinity)
