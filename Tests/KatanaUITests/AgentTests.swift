@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import Foundation
 import KatanaAgent
 import KatanaCore
 import Testing
@@ -86,5 +87,54 @@ struct AgentTests {
         await store.send(.sound(.presetIsChanging))
         #expect(store.state.agentWork == nil)
         #expect(await ask(.look, store)?.isProblem == true)
+    }
+
+    private func json(_ reply: AgentReply?) -> JSON? {
+        reply.flatMap { try? JSONDecoder().decode(JSON.self, from: Data($0.text.utf8)) }
+    }
+
+    /// What the agent saves is a new one next to the ones of the person, never in their place.
+    @Test func savesItsWorkAsANewSound() async {
+
+        let (store, _) = store()
+        store.dependencies.uuid = .incrementing
+        #expect(await ask(.save(name: "Warm"), store)?.isProblem == false)
+        _ = await ask(gain(60), store)
+        #expect(await ask(.save(name: "Warm"), store)?.text.contains("Warm 2") == true)
+
+        let sounds = store.state.presets.library.sounds
+        #expect(sounds.map(\.name) == ["Warm", "Warm 2"])
+        #expect(sounds.map { $0.sound[AmpPanel.gain] } == [30, 60])
+
+        let list = await json(ask(.list(search: "warm", .all), store))
+        #expect(list?["instrument"] == "bass")
+        #expect(list?["mySounds"]?.array?.map { $0["id"]?.string } == sounds.map(\.id.uuidString))
+        #expect(list?["banks"]?.array?.isEmpty == true)
+        #expect(list?["playing"]?["id"] == .string(sounds[1].id.uuidString))
+    }
+
+    /// Loading throws away what's not saved, and that's for the person to decide.
+    @Test func asksBeforeLosingChanges() async {
+
+        let (store, _) = store()
+        let loaded = LockIsolated<[PresetSlot]>([])
+        store.dependencies.ampClient.loadPreset = { slot in loaded.withValue { $0.append(slot) } }
+        store.dependencies.ampClient.activeSound = { Sound() }
+        await store.send(.presets(.nameRead(PresetSlot.all[12], "FLAT")))
+
+        await store.send(.sound(.changed(AmpPanel.bass, 70))).finish()
+        #expect(await ask(.load(id: "5-A", losingChanges: false), store)?.isProblem == true)
+        #expect(loaded.value.isEmpty)
+        #expect(await ask(.load(id: "5-A", losingChanges: true), store)?.isProblem == false)
+        #expect(loaded.value == [PresetSlot.all[12]])
+    }
+
+    @Test func doesNotLoadWhatIsNotThere() async {
+        let (store, _) = store()
+        #expect(await ask(.load(id: "11-A", losingChanges: true), store)?.isProblem == true)
+
+        let (locked, _) = self.store(source: .hardware, unlocked: false)
+        await locked.send(.presets(.nameRead(PresetSlot.all[0], "FLAT")))
+        #expect(await ask(.load(id: "1-A", losingChanges: true), locked)?.isProblem == true)
     }
 }

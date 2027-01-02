@@ -2,7 +2,7 @@ import ComposableArchitecture
 import Foundation
 import KatanaCore
 
-/// The preset list: loading them, following what the amp does, and remembering the favorites.
+/// The list of sounds: the presets of the amp and the ones we keep in the app. It loads them and follows what the amp does.
 @Reducer
 struct PresetsFeature {
 
@@ -14,39 +14,101 @@ struct PresetsFeature {
         var id: PresetSlot { slot }
     }
 
+    /// Something to play: a preset of the amp, or one of the sounds that live in the app.
+    enum Tone: Hashable, Sendable {
+        case preset(PresetSlot)
+        case mine(SavedSound.ID)
+    }
+
+    enum Filter: String, CaseIterable, Sendable {
+        case all = "All"
+        case amp = "Amp"
+        case mine = "Mine"
+        case favorites = "Favorites"
+    }
+
     @ObservableState
     struct State: Equatable {
 
-        /// Guitar or bass, nil until we know. Each one has its own presets and favorites.
+        /// Guitar or bass, nil until we know. Each one has its own presets and sounds.
         var mode: InstrumentMode?
         var presets = IdentifiedArray(uniqueElements: PresetSlot.all.map { Preset(slot: $0) })
+        /// The memory the amp is on. It stays the same while we play one of our sounds, the amp has no idea about those.
         var current: PresetSlot?
+        /// The sound of ours that's on top of it.
+        var playing: SavedSound.ID?
         /// The one we asked for while the amp makes up its mind.
-        var loading: PresetSlot?
-        var showsOnlyFavorites = false
+        var loading: Tone?
+        var filter = Filter.all
+        var search = ""
+        /// While somebody types, the arrows are for the text.
+        var isSearching = false
         var problem: String?
         var isLookOnly = false
 
-        //favorites live in the app, the amp has no idea about them.
+        @Shared(.soundLibrary) var library = SoundLibrary()
+        /// The presets with a star. Only the star, a preset always sounds like the amp has it.
         @Shared(.favoritePresets) var favorites: Set<Int> = []
-        /// How each favorite sounded when it got the star. The ones we never heard only have the star.
-        @Shared(.favoriteSounds) var favoriteSounds: [Int: Sound] = [:]
+        /// From before the library, we only read them to bring them there.
+        @SharedReader(.favoriteSounds) var oldFavoriteSounds: [Int: Sound] = [:]
 
         /// We highlight what was asked for right away, otherwise the app feels slow.
-        var selected: PresetSlot? { loading ?? current }
+        var selected: Tone? { loading ?? playing.map(Tone.mine) ?? current.map(Tone.preset) }
 
-        var visiblePresets: [Preset] {
-            showsOnlyFavorites ? presets.filter { isFavorite($0.slot) } : Array(presets)
+        var selectedName: String? { selected.flatMap(name) }
+
+        /// "5-A", or where it comes from when it's one of ours.
+        var selectedLabel: String? {
+            switch selected {
+            case let .preset(slot): slot.label
+            case .mine: "My sounds"
+            case nil: nil
+            }
         }
 
-        func isFavorite(_ slot: PresetSlot) -> Bool { favorites.contains(memory(of: slot)) }
+        func name(of tone: Tone) -> String? {
+            switch tone {
+            case let .preset(slot): presets[id: slot]?.name
+            case let .mine(id): library[id]?.name
+            }
+        }
 
-        /// Nil when it's not a favorite, or when we only have the star.
-        func favoriteSound(of slot: PresetSlot) -> Sound? {
-            isFavorite(slot) ? favoriteSounds[memory(of: slot)] : nil
+        var visiblePresets: [Preset] {
+            guard filter != .mine else { return [] }
+            return presets.filter {
+                (filter != .favorites || isFavorite(.preset($0.slot))) && matches([$0.name ?? "", $0.slot.label, "Bank \($0.slot.bank)"])
+            }
+        }
+
+        var visibleBanks: [Bank] {
+            Dictionary(grouping: visiblePresets, by: \.slot.bank).sorted { $0.key < $1.key }.map { Bank(number: $0.key, presets: $0.value) }
+        }
+
+        var visibleSounds: [SavedSound] {
+            guard filter != .amp, let mode else { return [] }
+            return library.sounds(for: mode).filter { (filter != .favorites || $0.isFavorite) && matches([$0.name]) }
+        }
+
+        private func matches(_ texts: [String]) -> Bool {
+            let wanted = search.trimmingCharacters(in: .whitespaces)
+            return wanted.isEmpty || texts.contains { $0.localizedStandardContains(wanted) }
+        }
+
+        func isFavorite(_ tone: Tone) -> Bool {
+            switch tone {
+            case let .preset(slot): favorites.contains(memory(of: slot))
+            case let .mine(id): library[id]?.isFavorite == true
+            }
         }
 
         func memory(of slot: PresetSlot) -> Int { (mode ?? .guitar).memory(of: slot) }
+    }
+
+    struct Bank: Equatable, Identifiable {
+        let number: Int
+        let presets: [Preset]
+
+        var id: Int { number }
     }
 
     enum Action: BindableAction, Equatable {
@@ -55,19 +117,26 @@ struct PresetsFeature {
         case ampLeft
         case nameRead(PresetSlot, String)
         case ampIsOn(PresetSlot?)
-        case presetTapped(PresetSlot)
+        case tapped(Tone)
         case reloadTapped
         case nextTapped
         case previousTapped
-        case favoriteTapped(PresetSlot)
-        case soundKept(PresetSlot, Sound)
-        case loadFinished(PresetSlot)
+        case favoriteTapped(Tone)
+        /// Keeps a sound as a new one.
+        case saved(name: String, Sound)
+        /// Keeps it in the one that's playing, in place of what it had.
+        case updated(Sound)
+        case renamed(SavedSound.ID, String)
+        case deleted(SavedSound.ID)
+        case playingSoundDeleted
+        case loadFinished(Tone)
         case loadFailed(String)
     }
 
     private enum CancelID { case names, load }
 
     @Dependency(\.ampClient) var ampClient
+    @Dependency(\.uuid) var uuid
 
     var body: some ReducerOf<Self> {
         BindingReducer()
@@ -79,6 +148,10 @@ struct PresetsFeature {
             case let .ampFound(mode):
                 state.mode = mode
                 state.problem = nil
+                if !state.library.hasOldFavorites {
+                    let (sounds, starred) = (state.oldFavoriteSounds, state.favorites)
+                    state.$library.withLock { $0.bringOldFavorites(sounds, starred: starred) { uuid() } }
+                }
                 return .merge(readCurrent(), readNames(in: mode))
 
             case .ampLeft:
@@ -86,6 +159,7 @@ struct PresetsFeature {
                 state.presets = State().presets
                 state.mode = nil
                 state.current = nil
+                state.playing = nil
                 state.loading = nil
                 return .merge(.cancel(id: CancelID.names), .cancel(id: CancelID.load))
 
@@ -95,13 +169,15 @@ struct PresetsFeature {
 
             case let .ampIsOn(slot):
                 //while a change is in progress the amp may still report the old one, we don't want to jump back and forth.
-                guard state.loading == nil || state.loading == slot else { return .none }
+                guard state.loading == nil || state.loading == slot.map(Tone.preset) else { return .none }
+                //we hear this one all the time, only a different one means that somebody pressed a button on the amp.
+                if slot != state.current { state.playing = nil }
                 state.current = slot
                 return .none
 
-            case let .presetTapped(slot):
-                guard slot != state.selected else { return .none }
-                return load(slot, &state)
+            case let .tapped(tone):
+                guard tone != state.selected else { return .none }
+                return load(tone, &state)
 
             case .reloadTapped:
                 //loading the same one again is how we throw away the changes.
@@ -113,44 +189,81 @@ struct PresetsFeature {
             case .previousTapped:
                 return step(by: -1, &state)
 
-            case let .favoriteTapped(slot):
-                //the sound stays even without the star, so a tap by mistake doesn't lose a tone.
+            case let .favoriteTapped(.preset(slot)):
                 let memory = state.memory(of: slot)
                 state.$favorites.withLock { favorites in
                     if favorites.remove(memory) == nil { favorites.insert(memory) }
                 }
                 return .none
 
-            case let .soundKept(slot, sound):
-                let memory = state.memory(of: slot)
-                state.$favorites.withLock { _ = $0.insert(memory) }
-                state.$favoriteSounds.withLock { $0[memory] = sound }
+            case let .favoriteTapped(.mine(id)):
+                state.$library.withLock { $0.toggleFavorite(id) }
                 return .none
 
-            case let .loadFinished(slot):
-                state.current = slot
+            case let .saved(name, sound):
+                let id = uuid()
+                state.$library.withLock { $0.add(SavedSound(id: id, name: name, sound: sound)) }
+                state.playing = id
+                return .none
+
+            case let .updated(sound):
+                guard let id = state.playing else { return .none }
+                state.$library.withLock { $0.update(id, with: sound) }
+                return .none
+
+            case let .renamed(id, name):
+                state.$library.withLock { $0.rename(id, to: name) }
+                return .none
+
+            case let .deleted(id):
+                state.$library.withLock { $0.remove(id) }
+                guard state.playing == id else { return .none }
+                state.playing = nil
+                return .send(.playingSoundDeleted)
+
+            case let .loadFinished(tone):
+                switch tone {
+                case let .preset(slot):
+                    state.current = slot
+                    state.playing = nil
+                case let .mine(id):
+                    state.playing = id
+                }
                 state.loading = nil
                 return .none
 
             case let .loadFailed(problem):
+                //one of ours may be there by halves, so we can't say it's playing.
+                state.playing = nil
                 state.loading = nil
                 state.problem = problem
                 return readCurrent()
+
+            case .playingSoundDeleted:
+                return .none
             }
         }
     }
 
-    private func load(_ slot: PresetSlot, _ state: inout State) -> Effect<Action> {
+    private func load(_ tone: Tone, _ state: inout State) -> Effect<Action> {
 
         guard !state.isLookOnly else { return .none }
 
-        state.loading = slot
+        let work: @Sendable () async throws -> Void
+        switch tone {
+        case let .preset(slot):
+            work = { [ampClient] in try await ampClient.loadPreset(slot) }
+        case let .mine(id):
+            guard let saved = state.library[id], saved.mode == state.mode else { return .none }
+            work = { [ampClient] in try await ampClient.play(saved.sound) }
+        }
+
+        state.loading = tone
         state.problem = nil
 
-        return .run { [favorite = state.favoriteSound(of: slot)] send in
-            try await ampClient.loadPreset(slot)
-            if let favorite { try await ampClient.play(favorite) }
-            await send(.loadFinished(slot))
+        return .run { send in
+            try await work()
+            await send(.loadFinished(tone))
         } catch: { error, send in
             await send(.loadFailed(error.localizedDescription))
         }
@@ -161,14 +274,14 @@ struct PresetsFeature {
     /// Moves through what's on the list, so with the favorites filter on this jumps between favorites.
     private func step(by offset: Int, _ state: inout State) -> Effect<Action> {
 
-        let slots = state.visiblePresets.map(\.slot)
-        guard !slots.isEmpty else { return .none }
+        let tones = state.visibleSounds.map { Tone.mine($0.id) } + state.visiblePresets.map { Tone.preset($0.slot) }
+        guard !tones.isEmpty else { return .none }
 
-        let ret: PresetSlot
-        if let selected = state.selected, let index = slots.firstIndex(of: selected) {
-            ret = slots[(index + offset + slots.count) % slots.count]
+        let ret: Tone
+        if let selected = state.selected, let index = tones.firstIndex(of: selected) {
+            ret = tones[(index + offset + tones.count) % tones.count]
         } else {
-            ret = offset > 0 ? slots[0] : slots[slots.count - 1]
+            ret = offset > 0 ? tones[0] : tones[tones.count - 1]
         }
 
         guard ret != state.selected else { return .none }
@@ -210,5 +323,12 @@ extension SharedKey where Self == FileStorageKey<[Int: Sound]> {
 
     static var favoriteSounds: Self {
         .fileStorage(.applicationSupportDirectory.appending(components: "KatanaAGoGo", "favorite-sounds.json"))
+    }
+}
+
+extension SharedKey where Self == FileStorageKey<SoundLibrary> {
+
+    static var soundLibrary: Self {
+        .fileStorage(.applicationSupportDirectory.appending(components: "KatanaAGoGo", "sound-library.json"))
     }
 }

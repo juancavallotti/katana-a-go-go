@@ -13,9 +13,13 @@ Katana a Go Go, a native Mac app to control the Boss Katana:GO, a bit more usefu
 
 It needs macOS 14 or newer, and works on Apple silicon and Intel. The first time you open the tuner, macOS asks for the microphone: that's how the app hears the amp, nothing is recorded.
 
+## Keep your own sounds
+
+Besides the 30 presets of the amp, the app has My Sounds: save what you are hearing with a name, as many as you want, and load it with one click. They live in the app and only change what you are playing, the presets on the amp stay how they are. Guitar and bass have their own.
+
 ## Let an AI agent help with your sound
 
-The app comes with an MCP server, so an AI agent can see the sound that's playing, change it and explain what it did. You see the knobs move, and one button undoes all of it. It never touches your saved presets, and it only works while the app is open.
+The app comes with an MCP server, so an AI agent can see the sound that's playing, change it and explain what it did. You see the knobs move, and one button undoes all of it. It can also find and load your sounds, and save a new one when you like the result. It never touches the presets on the amp, and it only works while the app is open.
 
 With Claude Code, run this once:
 

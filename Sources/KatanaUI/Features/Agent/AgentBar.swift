@@ -20,7 +20,7 @@ struct AgentBar: View {
             Spacer()
             Button("Undo all of it", action: undo)
             Button("I like it", action: keep)
-                .help("Hides this. To have it for later, add it to your favorites.")
+                .help("Hides this. To have it for later, save the sound.")
         }
         .padding(.horizontal)
         .padding(.vertical, 8)

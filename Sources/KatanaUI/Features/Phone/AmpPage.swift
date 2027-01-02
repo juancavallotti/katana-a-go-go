@@ -107,7 +107,7 @@ struct AmpPage: View {
     private var letters: some View {
         HStack(spacing: 10) {
             ForEach(PresetSlot.all.filter { $0.bank == selected.bank }) { slot in
-                let isSelected = slot == presets.selected
+                let isSelected = presets.selected == .preset(slot)
                 Button { load(slot) } label: {
                     Text(slot.letter)
                         .font(.title3.weight(.heavy))
@@ -126,9 +126,13 @@ struct AmpPage: View {
         }
     }
 
-    private var selected: PresetSlot { presets.selected ?? PresetSlot.all[0] }
+    /// Where the amp is, or where it's going. With one of our sounds it's the preset under it.
+    private var selected: PresetSlot {
+        if case let .preset(slot) = presets.loading { return slot }
+        return presets.current ?? PresetSlot.all[0]
+    }
 
-    private func load(_ slot: PresetSlot) { presets.send(.presetTapped(slot)) }
+    private func load(_ slot: PresetSlot) { presets.send(.tapped(.preset(slot))) }
 
     // MARK: - The knobs
 

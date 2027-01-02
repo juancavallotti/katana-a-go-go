@@ -77,6 +77,9 @@ struct MCPServerTests {
         case .look: AgentReply("a sound")
         case let .change(summary, changes): AgentReply("\(summary) \(changes.count)")
         case .undo: throw AgentSocket.Failure.appIsClosed
+        case let .list(search, source): AgentReply("\(source) \(search)")
+        case let .load(id, losingChanges): AgentReply("\(id) \(losingChanges)")
+        case let .save(name): AgentReply(name)
         }
     }
 
@@ -109,11 +112,30 @@ struct MCPServerTests {
     @Test func callsTheTools() throws {
 
         let tools = try answer(#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{\#(meta)}}"#)
-        #expect(tools["result"]?["tools"]?.array?.compactMap { $0["name"]?.string } == ["get_sound", "change_sound", "undo_changes"])
+        #expect(tools["result"]?["tools"]?.array?.compactMap { $0["name"]?.string } == [
+            "get_sound", "change_sound", "undo_changes", "list_sounds", "load_sound", "save_sound",
+        ])
 
         let change = try answer(#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"change_sound","arguments":{"summary":"Warm","changes":[{"section":"Amp","setting":"Gain","value":10}]}}}"#)
         #expect(change["result"]?["content"]?.array?.first?["text"] == "Warm 1")
         #expect(change["result"]?["isError"] == false)
+    }
+
+    private func call(_ tool: String, _ arguments: String) throws -> JSON {
+        try answer(#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"\#(tool)","arguments":\#(arguments)}}"#)
+    }
+
+    @Test func callsTheOnesOfTheLibrary() throws {
+
+        func text(_ reply: JSON) -> String? { reply["result"]?["content"]?.array?.first?["text"]?.string }
+
+        #expect(try text(call("list_sounds", "{}")) == "all ")
+        #expect(try text(call("list_sounds", #"{"search":"lead","source":"my_sounds"}"#)) == "mySounds lead")
+        #expect(try text(call("load_sound", #"{"id":"5-A"}"#)) == "5-A false")
+        #expect(try text(call("load_sound", #"{"id":"5-A","discard_changes":true}"#)) == "5-A true")
+        #expect(try text(call("save_sound", #"{"name":"Warm"}"#)) == "Warm")
+        #expect(try call("save_sound", #"{"name":" "}"#)["error"]?["code"] == -32602)
+        #expect(try call("list_sounds", #"{"source":"fridge"}"#)["error"]?["code"] == -32602)
     }
 
     /// The agent has to be able to read what's wrong, a protocol error doesn't always get to it.
